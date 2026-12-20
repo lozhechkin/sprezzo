@@ -57,6 +57,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           MINIAPP_URL: ${{ vars.MINIAPP_URL }}
+          TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME || '' }}
           APPLY_MIGRATIONS: "true"
         run: npm run deploy:cf
 
