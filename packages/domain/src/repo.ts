@@ -334,10 +334,13 @@ export class TenantScopedRepo {
       return { ok: false, reason: 'self_referral' };
     }
 
-    await this.db
-      .prepare('UPDATE invites SET used_count = used_count + 1 WHERE code = ? AND used_count < max_uses')
+    const upd = await this.db
+      .prepare('UPDATE invites SET used_count = used_count + 1 WHERE code = ? AND used_count < max_uses AND revoked_at IS NULL')
       .bind(invite.code)
       .run();
+    if (upd.meta?.changes !== undefined && upd.meta.changes === 0) {
+      return { ok: false, reason: 'exhausted' };
+    }
 
     await this.db
       .prepare('UPDATE tenants SET invited_by_tenant_id = ?, invite_code_used = ? WHERE tenant_id = ?')

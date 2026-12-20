@@ -621,4 +621,126 @@ describe('RU/EN/DE i18n, Referral Invite Graph, Legal Consent Gate, Admin Bans &
     );
     expect(miniAppOk.status).toBe(200);
   });
+
+  it('closes INVITE_ONLY_MODE authorization bypass on /invite new, invite:create, POST /api/me/invites & POST /api/me/style and validates admin params', async () => {
+    const db = createSqliteD1();
+    const media = createInMemoryR2();
+    const repo = new TenantScopedRepo(db);
+    const gateway = new ProductAIGateway(new MockModelProvider(), repo);
+    const env = makeEnv(db, media, { INVITE_ONLY_MODE: 'true' });
+
+    const tg: TelegramClient = {
+      async sendMessage() {},
+      async answerCallbackQuery() {},
+      async downloadPhotoBytes() {
+        return new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+      },
+    };
+    const app = createApp(() => ({ repo, gateway, telegramClient: tg }));
+
+    // Uninvited user 501 cannot create invites via /invite new or inline callback
+    const botInviteNew = await handleTelegramUpdate({
+      update: { update_id: 1, message: { message_id: 1, from: { id: 501, language_code: 'en' }, chat: { id: 501 }, text: '/invite new' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
+    expect(botInviteNew.action).toBe('invite_required');
+
+    const cbInviteCreate = await handleTelegramUpdate({
+      update: { update_id: 2, callback_query: { id: 'cb_inv_501', from: { id: 501, language_code: 'en' }, data: 'invite:create' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
+    expect(cbInviteCreate.action).toBe('invite_required');
+
+    // Uninvited user 501 receives 403 invite_required on Mini App POST /api/me/invites AND POST /api/me/style
+    const initData501 = await buildSignedInitData(env.TELEGRAM_BOT_TOKEN, 501, 'en');
+    const apiInviteRes = await app.request(
+      'http://localhost/api/me/invites',
+      { method: 'POST', headers: { 'X-Telegram-Init-Data': initData501 } },
+      env
+    );
+    expect(apiInviteRes.status).toBe(403);
+    expect(((await apiInviteRes.json()) as { error: string }).error).toBe('invite_required');
+
+    const apiStyleRes = await app.request(
+      'http://localhost/api/me/style',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': initData501 },
+        body: JSON.stringify({ instruction: 'softer tone' }),
+      },
+      env
+    );
+    expect(apiStyleRes.status).toBe(403);
+    expect(((await apiStyleRes.json()) as { error: string }).error).toBe('invite_required');
+
+    // Telegram admin (9999 in ADMIN_TELEGRAM_USER_IDS) is NOT blocked by INVITE_ONLY_MODE
+    const initDataAdmin = await buildSignedInitData(env.TELEGRAM_BOT_TOKEN, 9999, 'en');
+    const adminInviteRes = await app.request(
+      'http://localhost/api/me/invites',
+      { method: 'POST', headers: { 'X-Telegram-Init-Data': initDataAdmin } },
+      env
+    );
+    expect(adminInviteRes.status).toBe(201);
+
+    // Non-numeric limit query params on /api/admin/referrals and /api/admin/usage fall back safely (never LIMIT NULL)
+    const refBadLimit = await app.request(
+      'http://localhost/api/admin/referrals?limit=notanumber',
+      { headers: { Authorization: 'Bearer admin-secret' } },
+      env
+    );
+    expect(refBadLimit.status).toBe(200);
+
+    const usageBadLimit = await app.request(
+      'http://localhost/api/admin/usage?limit=NaN',
+      { headers: { Authorization: 'Bearer admin-secret' } },
+      env
+    );
+    expect(usageBadLimit.status).toBe(200);
+
+    // PATCH /api/admin/users/:id/limits rejects negative, non-finite, or non-integer values and accepts positive numbers or null
+    const badLimRes = await app.request(
+      'http://localhost/api/admin/users/501/limits',
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin-secret' },
+        body: JSON.stringify({ dailyRequestLimit: -5 }),
+      },
+      env
+    );
+    expect(badLimRes.status).toBe(400);
+
+    const badLimFloat = await app.request(
+      'http://localhost/api/admin/users/501/limits',
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin-secret' },
+        body: JSON.stringify({ dailyTokenLimit: 12.5 }),
+      },
+      env
+    );
+    expect(badLimFloat.status).toBe(400);
+
+    const okLimRes = await app.request(
+      'http://localhost/api/admin/users/501/limits',
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin-secret' },
+        body: JSON.stringify({ dailyRequestLimit: 15, dailySpendLimitUsd: 0.75, monthlyTokenLimit: null }),
+      },
+      env
+    );
+    expect(okLimRes.status).toBe(200);
+    const okLimJson = (await okLimRes.json()) as { limits: { dailyRequestLimit: number; dailySpendLimitUsd: number; monthlyTokenLimit: number | null } };
+    expect(okLimJson.limits.dailyRequestLimit).toBe(15);
+    expect(okLimJson.limits.dailySpendLimitUsd).toBe(0.75);
+    expect(okLimJson.limits.monthlyTokenLimit).toBeNull();
+  });
 });

@@ -37,10 +37,10 @@ export function createSqliteD1(): SqlDatabase {
           const rows = prepared.all(...(bound as never[]));
           return { results: rows as T[] };
         },
-        async run(): Promise<{ success: boolean }> {
+        async run(): Promise<{ success: boolean; meta?: { changes?: number } }> {
           const prepared = sqlite.prepare(query);
-          prepared.run(...(bound as never[]));
-          return { success: true };
+          const result = prepared.run(...(bound as never[])) as { changes?: number | bigint };
+          return { success: true, meta: { changes: Number(result?.changes ?? 0) } };
         },
       };
       return stmt;
