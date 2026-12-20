@@ -1,4 +1,5 @@
 import {
+  DEFAULT_USER_HARD_QUOTA_POLICY,
   FailoverModelProvider,
   GeminiModelProvider,
   MockModelProvider,
@@ -9,6 +10,12 @@ import {
 import { TenantScopedRepo } from '@sprezzo/domain';
 import type { WorkerEnv } from './env.js';
 import { createApp } from './miniapp-api.js';
+
+function numOrDefault(raw: string | undefined, fallback: number): number {
+  if (raw == null || raw === '') return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
 
 export function buildGatewayFromEnv(
   env: WorkerEnv,
@@ -47,10 +54,23 @@ export function buildGatewayFromEnv(
       : primary;
   }
 
-  return new ProductAIGateway(provider, repo, models, {
-    workingMonthlyApiCapUsd: Number(env.WORKING_MONTHLY_API_CAP_USD ?? 300),
-    maxSessionRealCostUsd: Number(env.MAX_SESSION_COST_USD ?? 0.05),
-  });
+  return new ProductAIGateway(
+    provider,
+    repo,
+    models,
+    {
+      workingMonthlyApiCapUsd: numOrDefault(env.WORKING_MONTHLY_API_CAP_USD, 300),
+      maxSessionRealCostUsd: numOrDefault(env.MAX_SESSION_COST_USD, 0.05),
+    },
+    {
+      dailyRequestLimit: numOrDefault(env.USER_DAILY_REQUEST_LIMIT, DEFAULT_USER_HARD_QUOTA_POLICY.dailyRequestLimit),
+      monthlyRequestLimit: numOrDefault(env.USER_MONTHLY_REQUEST_LIMIT, DEFAULT_USER_HARD_QUOTA_POLICY.monthlyRequestLimit),
+      dailyTokenLimit: numOrDefault(env.USER_DAILY_TOKEN_LIMIT, DEFAULT_USER_HARD_QUOTA_POLICY.dailyTokenLimit),
+      monthlyTokenLimit: numOrDefault(env.USER_MONTHLY_TOKEN_LIMIT, DEFAULT_USER_HARD_QUOTA_POLICY.monthlyTokenLimit),
+      dailySpendCapUsd: numOrDefault(env.USER_DAILY_SPEND_CAP_USD, DEFAULT_USER_HARD_QUOTA_POLICY.dailySpendCapUsd),
+      monthlySpendCapUsd: numOrDefault(env.USER_MONTHLY_SPEND_CAP_USD, DEFAULT_USER_HARD_QUOTA_POLICY.monthlySpendCapUsd),
+    }
+  );
 }
 
 const app = createApp((env: WorkerEnv) => {
@@ -63,3 +83,4 @@ export default app;
 export { createApp } from './miniapp-api.js';
 export * from './telegram-auth.js';
 export * from './telegram-bot.js';
+export * from './i18n.js';

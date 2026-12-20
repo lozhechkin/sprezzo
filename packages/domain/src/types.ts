@@ -1,3 +1,15 @@
+export type Locale = 'ru' | 'en' | 'de';
+export const SUPPORTED_LOCALES: readonly Locale[] = ['ru', 'en', 'de'] as const;
+
+export function normalizeLocale(raw?: string | null, fallback: Locale = 'ru'): Locale {
+  if (!raw) return fallback;
+  const code = raw.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  if (code === 'ru' || code === 'uk' || code === 'be') return 'ru';
+  if (code === 'de') return 'de';
+  if (code === 'en') return 'en';
+  return fallback;
+}
+
 export type LookStatus = 'complete' | 'insufficient-evidence' | 'mixed-variants';
 export type ConstraintKind = 'fact' | 'hypothesis' | 'taste' | 'missing-data';
 export type ToneLevel = 'gentle' | 'direct' | 'strict' | 'custom';
@@ -11,14 +23,99 @@ export type GarmentCategory =
   | 'shoes'
   | 'accessory';
 
+export interface UserQuotaOverrides {
+  dailyRequestLimit: number | null;
+  monthlyRequestLimit: number | null;
+  dailyTokenLimit: number | null;
+  monthlyTokenLimit: number | null;
+  dailySpendLimitUsd: number | null;
+  monthlySpendLimitUsd: number | null;
+}
+
 export interface Tenant {
   tenantId: string;
   tgUserIdHash: string;
   plan: 'guest' | 'tester' | 'power-tester';
   monthlyLookLimit: number;
   monthlyCapsuleLimit: number;
+  locale: Locale;
+  localeExplicit: boolean;
+  invitedByTenantId: string | null;
+  inviteCodeUsed: string | null;
+  inviteQuota: number;
+  legalVersionAccepted: string | null;
+  legalAcceptedAt: string | null;
+  quotaOverrides: UserQuotaOverrides;
   createdAt: string;
   deletedAt: string | null;
+}
+
+export interface InviteRecord {
+  code: string;
+  issuerTenantId: string | null;
+  issuerTenantHash: string;
+  maxUses: number;
+  usedCount: number;
+  revokedAt: string | null;
+  expiresAt: string | null;
+  note: string;
+  createdAt: string;
+}
+
+export interface ReferralEdgeSummary {
+  parentHashPrefix: string;
+  childHashPrefix: string;
+  inviteCode: string;
+  createdAt: string;
+}
+
+export interface ReferralGraphSummary {
+  totalInvites: number;
+  activeInvites: number;
+  totalRedemptions: number;
+  uniqueReferrers: number;
+  rootSeedRedemptions: number;
+  topReferrers: Array<{ tenantHashPrefix: string; invitedCount: number }>;
+  recentEdges: ReferralEdgeSummary[];
+}
+
+export interface BannedUserRecord {
+  tenantHashPrefix: string;
+  tgUserIdHash: string;
+  reason: string;
+  bannedBy: string;
+  bannedAt: string;
+}
+
+export interface UserUsageWindow {
+  requestsToday: number;
+  requestsMonth: number;
+  tokensToday: number;
+  tokensMonth: number;
+  spendTodayUsd: number;
+  spendMonthUsd: number;
+}
+
+/**
+ * Strictly privacy-preserving admin monitoring row.
+ * Exposes counts & token/USD aggregates ONLY — zero photos, zero wardrobe text, zero private messages.
+ */
+export interface AnonymizedUserUsageSummary {
+  tenantHashPrefix: string;
+  tenantHash: string;
+  locale: Locale;
+  plan: string;
+  legalAccepted: boolean;
+  isBanned: boolean;
+  looksCount: number;
+  invitedCount: number;
+  requestsToday: number;
+  requestsMonth: number;
+  tokensToday: number;
+  tokensMonth: number;
+  spendTodayUsd: number;
+  spendMonthUsd: number;
+  createdAt: string;
 }
 
 export interface StyleOverlayRules {

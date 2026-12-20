@@ -1,21 +1,27 @@
-import { BudgetKillSwitchError, type ProductAIGateway } from '@sprezzo/ai-gateway';
+import { BudgetKillSwitchError, UserQuotaExceededError, type ProductAIGateway } from '@sprezzo/ai-gateway';
 import {
   buildDeterministicTravelCapsule,
   buildHourlyPhotoBucket,
   buildWeeklyWardrobeDigest,
+  getLegalDocument,
+  LEGAL_VERSION,
+  normalizeLocale,
   sha256Hex,
   stripJpegExif,
   suggestDailyOutfits,
+  type LegalDocumentKind,
+  type Locale,
   type TenantScopedRepo,
 } from '@sprezzo/domain';
 import { formatCritiqueForTelegram } from '@sprezzo/prompts';
 import type { MediaBucket, WorkerEnv } from './env.js';
+import { getBotMessages } from './i18n.js';
 
 export interface TelegramUpdate {
   update_id: number;
   message?: {
     message_id: number;
-    from?: { id: number; first_name?: string };
+    from?: { id: number; first_name?: string; language_code?: string };
     chat: { id: number };
     text?: string;
     caption?: string;
@@ -23,7 +29,7 @@ export interface TelegramUpdate {
   };
   callback_query?: {
     id: string;
-    from: { id: number };
+    from: { id: number; language_code?: string };
     message?: { chat: { id: number }; message_id: number };
     data?: string;
   };
@@ -78,6 +84,60 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+function isAdminTelegramUser(userId: number, env: WorkerEnv): boolean {
+  const raw = env.ADMIN_TELEGRAM_USER_IDS?.trim();
+  if (!raw) return false;
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .includes(String(userId));
+}
+
+export async function resolveTargetHash(identifier: string): Promise<string> {
+  const trimmed = identifier.trim();
+  if (/^\d+$/.test(trimmed)) {
+    return sha256Hex(`tg:${trimmed}`);
+  }
+  return trimmed.toLowerCase();
+}
+
+function buildLanguageKeyboard() {
+  return {
+    inline_keyboard: [
+      [
+        { text: '🇷🇺 Русский', callback_data: 'lang:ru' },
+        { text: '🇬🇧 English', callback_data: 'lang:en' },
+        { text: '🇩🇪 Deutsch', callback_data: 'lang:de' },
+      ],
+    ],
+  };
+}
+
+function buildLegalKeyboard(locale: Locale, accepted: boolean) {
+  const m = getBotMessages(locale);
+  const rows: Array<Array<{ text: string; callback_data: string }>> = [
+    [
+      { text: 'EULA', callback_data: 'legal:eula' },
+      { text: 'Terms', callback_data: 'legal:terms' },
+    ],
+    [
+      { text: 'Privacy', callback_data: 'legal:privacy' },
+      { text: 'AI Disclaimer', callback_data: 'legal:disclaimer' },
+    ],
+  ];
+  if (!accepted) {
+    rows.push([{ text: m.acceptLegalBtn, callback_data: 'consent:accept' }]);
+  }
+  return { inline_keyboard: rows };
+}
+
+function buildInviteDeepLink(botUsername: string | undefined, code: string): string | null {
+  const clean = botUsername?.trim().replace(/^@/, '');
+  if (!clean) return null;
+  return `https://t.me/${clean}?start=${encodeURIComponent(code)}`;
+}
+
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MiB
 
 export async function handleTelegramUpdate(params: {
@@ -92,22 +152,101 @@ export async function handleTelegramUpdate(params: {
   const { update, env, repo, gateway, media, tg } = params;
   const nowIso = params.nowIso ?? new Date().toISOString();
 
-  // 1) Handle 1-tap inline item confirmations
+  // 1) Handle inline button callbacks (confirmations, feedback, language, legal consent, invites)
   if (update.callback_query?.data) {
     const tgUserId = update.callback_query.from.id;
     const tgHash = await sha256Hex(`tg:${tgUserId}`);
-    const { tenant } = await repo.getOrCreateTenantByHash(tgHash, nowIso);
+    const ban = await repo.isUserBanned(tgHash);
+    if (ban.banned) {
+      const m = getBotMessages(normalizeLocale(update.callback_query.from.language_code, 'ru'));
+      await tg.answerCallbackQuery(update.callback_query.id, m.bannedNotice);
+      return { ok: true, action: 'user_banned' };
+    }
+
+    const { tenant } = await repo.getOrCreateTenantByHash(tgHash, nowIso, update.callback_query.from.language_code);
+    const m = getBotMessages(tenant.locale);
     const data = update.callback_query.data;
+    const cbChatId = update.callback_query.message?.chat.id;
+
+    if (data.startsWith('lang:')) {
+      const targetLocale = normalizeLocale(data.slice('lang:'.length), tenant.locale);
+      await repo.setTenantLocale(tenant.tenantId, targetLocale, true);
+      const nextMsg = getBotMessages(targetLocale);
+      await tg.answerCallbackQuery(update.callback_query.id, nextMsg.languageName);
+      if (cbChatId) {
+        await tg.sendMessage(cbChatId, nextMsg.langUpdated);
+      }
+      return { ok: true, action: 'locale_updated' };
+    }
+
+    if (data === 'consent:accept') {
+      await repo.acceptLegalConsent(tenant.tenantId, LEGAL_VERSION, nowIso);
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'legal_consent_accepted',
+        featureFlags: { version: LEGAL_VERSION, locale: tenant.locale },
+        nowIso,
+      });
+      await tg.answerCallbackQuery(update.callback_query.id, m.okAck);
+      if (cbChatId) {
+        await tg.sendMessage(cbChatId, m.consentAccepted);
+      }
+      return { ok: true, action: 'legal_consent_accepted' };
+    }
+
+    if (data.startsWith('legal:')) {
+      const kind = data.slice('legal:'.length) as LegalDocumentKind;
+      if (kind === 'eula' || kind === 'terms' || kind === 'privacy' || kind === 'disclaimer') {
+        const doc = getLegalDocument(tenant.locale, kind);
+        await tg.answerCallbackQuery(update.callback_query.id, doc.title.slice(0, 60));
+        if (cbChatId) {
+          const accepted = repo.hasAcceptedLegal(tenant);
+          await tg.sendMessage(
+            cbChatId,
+            `${doc.title} (${doc.version})\n\n${doc.body}`,
+            !accepted ? { inline_keyboard: [[{ text: m.acceptLegalBtn, callback_data: 'consent:accept' }]] } : undefined
+          );
+        }
+        return { ok: true, action: `legal_doc_${kind}` };
+      }
+    }
+
+    if (data === 'invite:create') {
+      const circuit = await gateway.getCircuitState(nowIso);
+      if (circuit.freezeInvites) {
+        await tg.answerCallbackQuery(update.callback_query.id, m.invitesFrozen.slice(0, 180));
+        if (cbChatId) await tg.sendMessage(cbChatId, m.invitesFrozen);
+        return { ok: true, action: 'invites_frozen' };
+      }
+      const created = await repo.createUserInvite({
+        issuerTenantId: tenant.tenantId,
+        issuerTenantHash: tgHash,
+        maxUses: 1,
+        nowIso,
+      });
+      if (!created.ok) {
+        await tg.answerCallbackQuery(update.callback_query.id, m.inviteQuotaExhausted);
+        if (cbChatId) await tg.sendMessage(cbChatId, m.inviteQuotaExhausted);
+        return { ok: true, action: 'invite_quota_exhausted' };
+      }
+      await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'invite_created', nowIso });
+      const deepLink = buildInviteDeepLink(env.TELEGRAM_BOT_USERNAME, created.invite.code);
+      await tg.answerCallbackQuery(update.callback_query.id, created.invite.code);
+      if (cbChatId) {
+        await tg.sendMessage(cbChatId, m.inviteCreated(created.invite.code, deepLink, created.remainingQuota));
+      }
+      return { ok: true, action: 'invite_created' };
+    }
 
     if (data.startsWith('confirm:')) {
       const itemId = data.slice('confirm:'.length);
       const confirmed = await repo.confirmWardrobeItem(tenant.tenantId, itemId, nowIso);
       if (confirmed) {
         await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'item_confirmed', nowIso });
-        await tg.answerCallbackQuery(update.callback_query.id, 'Вещь подтверждена в гардеробе');
+        await tg.answerCallbackQuery(update.callback_query.id, m.itemConfirmedAck);
         return { ok: true, action: 'item_confirmed' };
       }
-      await tg.answerCallbackQuery(update.callback_query.id, 'Вещь не найдена');
+      await tg.answerCallbackQuery(update.callback_query.id, m.itemNotFoundAck);
       return { ok: true, action: 'item_not_found' };
     }
 
@@ -119,7 +258,7 @@ export async function handleTelegramUpdate(params: {
         featureFlags: { lookId },
         nowIso,
       });
-      await tg.answerCallbackQuery(update.callback_query.id, 'Спасибо! Зафиксировал полезную пробу.');
+      await tg.answerCallbackQuery(update.callback_query.id, m.usefulAck);
       return { ok: true, action: 'feedback_probe_useful' };
     }
 
@@ -131,14 +270,11 @@ export async function handleTelegramUpdate(params: {
         featureFlags: { lookId },
         nowIso,
       });
-      await tg.answerCallbackQuery(
-        update.callback_query.id,
-        'Зафиксировал ошибку факта! Детали можно уточнить через /feedback <текст>'
-      );
+      await tg.answerCallbackQuery(update.callback_query.id, m.wrongFactAck);
       return { ok: true, action: 'feedback_hallucination_flag' };
     }
 
-    await tg.answerCallbackQuery(update.callback_query.id, 'Ок');
+    await tg.answerCallbackQuery(update.callback_query.id, m.okAck);
     return { ok: true, action: 'callback_noop' };
   }
 
@@ -147,67 +283,243 @@ export async function handleTelegramUpdate(params: {
 
   const chatId = msg.chat.id;
   const tgHash = await sha256Hex(`tg:${msg.from.id}`);
-  const { tenant } = await repo.getOrCreateTenantByHash(tgHash, nowIso);
   const text = (msg.text ?? '').trim();
 
-  // 2) Zero-chore /start onboarding
-  if (text === '/start') {
-    await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'onboarding_started', nowIso });
-    const miniAppMarkup = env.MINIAPP_URL
-      ? {
-          inline_keyboard: [[{ text: 'Открыть мой гардероб', web_app: { url: env.MINIAPP_URL } }]],
-        }
-      : undefined;
+  // Admin bot commands (/admin_ban, /admin_unban) — restricted strictly to ADMIN_TELEGRAM_USER_IDS
+  if (isAdminTelegramUser(msg.from.id, env)) {
+    if (text.startsWith('/admin_ban ')) {
+      const parts = text.slice('/admin_ban '.length).trim().split(/\s+/);
+      const targetId = parts[0] ?? '';
+      const reason = parts.slice(1).join(' ') || 'admin_ban';
+      if (!targetId) {
+        await tg.sendMessage(chatId, 'Usage: /admin_ban <telegram_user_id_or_hash> [reason]');
+        return { ok: true, action: 'admin_ban_usage' };
+      }
+      const targetHash = await resolveTargetHash(targetId);
+      const record = await repo.banUser({
+        tgUserIdHash: targetHash,
+        reason,
+        bannedBy: `tg_admin:${tgHash.slice(0, 8)}`,
+        nowIso,
+      });
+      await tg.sendMessage(chatId, `Banned user ${record.tenantHashPrefix}… (reason: ${record.reason}).`);
+      return { ok: true, action: 'admin_user_banned' };
+    }
+
+    if (text.startsWith('/admin_unban ')) {
+      const targetId = text.slice('/admin_unban '.length).trim().split(/\s+/)[0] ?? '';
+      if (!targetId) {
+        await tg.sendMessage(chatId, 'Usage: /admin_unban <telegram_user_id_or_hash>');
+        return { ok: true, action: 'admin_unban_usage' };
+      }
+      const targetHash = await resolveTargetHash(targetId);
+      const removed = await repo.unbanUser(targetHash);
+      await tg.sendMessage(chatId, removed ? `Unbanned user ${targetHash.slice(0, 10)}….` : 'User was not banned.');
+      return { ok: true, action: 'admin_user_unbanned' };
+    }
+  }
+
+  // Enforce admin ban BEFORE any bot command or AI call
+  const ban = await repo.isUserBanned(tgHash);
+  if (ban.banned) {
+    const m = getBotMessages(normalizeLocale(msg.from.language_code, 'ru'));
+    await tg.sendMessage(chatId, m.bannedNotice);
+    return { ok: true, action: 'user_banned' };
+  }
+
+  const { tenant } = await repo.getOrCreateTenantByHash(tgHash, nowIso, msg.from.language_code);
+  const m = getBotMessages(tenant.locale);
+
+  // 2) Zero-chore /start onboarding (with optional referral deep-link /start <INVITE_CODE>)
+  if (text === '/start' || text.startsWith('/start ')) {
+    const startArg = text.slice('/start'.length).trim();
+    let inviteBanner = '';
+    if (startArg) {
+      const redeem = await repo.redeemInvite({
+        code: startArg,
+        childTenantId: tenant.tenantId,
+        childTenantHash: tgHash,
+        nowIso,
+      });
+      if (redeem.ok) {
+        await repo.recordProductEvent({
+          tenantHash: tgHash,
+          eventName: 'invite_redeemed',
+          featureFlags: { inviteCode: redeem.inviteCode },
+          nowIso,
+        });
+        inviteBanner = `${m.inviteRedeemed(redeem.inviteCode)}\n\n`;
+      } else {
+        inviteBanner = `${m.inviteError(redeem.reason)}\n\n`;
+      }
+    }
+
+    await repo.recordProductEvent({
+      tenantHash: tgHash,
+      eventName: 'onboarding_started',
+      featureFlags: { locale: tenant.locale },
+      nowIso,
+    });
+
+    const accepted = repo.hasAcceptedLegal(tenant);
+    const keyboard: Array<Array<{ text: string; callback_data?: string; web_app?: { url: string } }>> = [];
+    if (!accepted && env.REQUIRE_LEGAL_CONSENT !== 'false') {
+      keyboard.push([
+        { text: m.acceptLegalBtn, callback_data: 'consent:accept' },
+        { text: m.legalOverviewBtn, callback_data: 'legal:privacy' },
+      ]);
+    }
+    if (env.MINIAPP_URL) {
+      keyboard.push([{ text: m.openMiniAppBtn, web_app: { url: env.MINIAPP_URL } }]);
+    }
+    keyboard.push([
+      { text: '🇷🇺 RU', callback_data: 'lang:ru' },
+      { text: '🇬🇧 EN', callback_data: 'lang:en' },
+      { text: '🇩🇪 DE', callback_data: 'lang:de' },
+    ]);
+
+    await tg.sendMessage(chatId, `${inviteBanner}${m.startWelcome}`, { inline_keyboard: keyboard });
+    return { ok: true, action: 'start' };
+  }
+
+  // 2b) Language switching (/lang, /language, /lang ru|en|de)
+  if (text === '/lang' || text === '/language' || text.startsWith('/lang ') || text.startsWith('/language ')) {
+    const arg = text.replace(/^\/lang(?:uage)?\s*/i, '').trim().toLowerCase();
+    if (arg === 'ru' || arg === 'en' || arg === 'de') {
+      await repo.setTenantLocale(tenant.tenantId, arg, true);
+      const nextMsg = getBotMessages(arg);
+      await tg.sendMessage(chatId, nextMsg.langUpdated);
+      return { ok: true, action: 'locale_updated' };
+    }
+    await tg.sendMessage(chatId, m.langPrompt(tenant.locale), buildLanguageKeyboard());
+    return { ok: true, action: 'locale_prompted' };
+  }
+
+  // 2c) Legal documents & explicit consent (/legal, /eula, /terms, /privacy, /disclaimer, /accept)
+  if (text === '/accept') {
+    await repo.acceptLegalConsent(tenant.tenantId, LEGAL_VERSION, nowIso);
+    await repo.recordProductEvent({
+      tenantHash: tgHash,
+      eventName: 'legal_consent_accepted',
+      featureFlags: { version: LEGAL_VERSION, locale: tenant.locale },
+      nowIso,
+    });
+    await tg.sendMessage(chatId, m.consentAccepted);
+    return { ok: true, action: 'legal_consent_accepted' };
+  }
+
+  if (text === '/legal') {
+    const accepted = repo.hasAcceptedLegal(tenant);
+    await tg.sendMessage(chatId, m.legalSummary(LEGAL_VERSION, accepted), buildLegalKeyboard(tenant.locale, accepted));
+    return { ok: true, action: 'legal_shown' };
+  }
+
+  if (text === '/eula' || text === '/terms' || text === '/privacy' || text === '/disclaimer') {
+    const kind = text.slice(1) as LegalDocumentKind;
+    const doc = getLegalDocument(tenant.locale, kind);
+    const accepted = repo.hasAcceptedLegal(tenant);
     await tg.sendMessage(
       chatId,
-      [
-        'Привет! Я Sprezzo — честный AI-стилист и пассивный гардероб без анкет.',
-        '',
-        'Просто пришли утреннее селфи в полный рост (можно с подписью повода/погоды).',
-        '• Через 15–30 секунд получишь честный разбор по протоколу «Критика 2.0» без лести.',
-        '• Вещи сами добавятся в твой шкаф — подтвердишь в 1 тап.',
-        '• Хочешь мягче, жёстче или конкретную эстетику («90-е», «sprezzatura»)? Просто напиши мне об этом в чат.',
-        '',
-        '🔒 Приватность по умолчанию: EXIF/GPS вырезаются до сохранения, без распознавания лиц, /delete_me удаляет всё в 1 клик.',
-        'Команды: /outfit [повод] — образы из шкафа ($0), /capsule [дни повод] — капсула ($0), /digest — дайджест ($0), /style — твой стиль, /feedback — написать PO, /help — справка, /export — выгрузка, /delete_me — удаление.',
-      ].join('\n'),
-      miniAppMarkup
+      `${doc.title} (${doc.version})\n\n${doc.body}`,
+      !accepted ? { inline_keyboard: [[{ text: m.acceptLegalBtn, callback_data: 'consent:accept' }]] } : undefined
     );
-    return { ok: true, action: 'start' };
+    return { ok: true, action: `legal_doc_${kind}` };
+  }
+
+  // 2d) Referral invites (/invite, /invite new, /redeem <CODE>)
+  if (text === '/redeem' || text.startsWith('/redeem ')) {
+    const code = text.slice('/redeem'.length).trim();
+    const redeem = await repo.redeemInvite({
+      code,
+      childTenantId: tenant.tenantId,
+      childTenantHash: tgHash,
+      nowIso,
+    });
+    if (redeem.ok) {
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'invite_redeemed',
+        featureFlags: { inviteCode: redeem.inviteCode },
+        nowIso,
+      });
+      await tg.sendMessage(chatId, m.inviteRedeemed(redeem.inviteCode));
+      return { ok: true, action: 'invite_redeemed' };
+    }
+    await tg.sendMessage(chatId, m.inviteError(redeem.reason));
+    return { ok: true, action: 'invite_redeem_failed' };
+  }
+
+  if (text === '/invite' || text === '/invite new') {
+    if (text === '/invite new') {
+      const circuit = await gateway.getCircuitState(nowIso);
+      if (circuit.freezeInvites) {
+        await tg.sendMessage(chatId, m.invitesFrozen);
+        return { ok: true, action: 'invites_frozen' };
+      }
+      const created = await repo.createUserInvite({
+        issuerTenantId: tenant.tenantId,
+        issuerTenantHash: tgHash,
+        maxUses: 1,
+        nowIso,
+      });
+      if (!created.ok) {
+        await tg.sendMessage(chatId, m.inviteQuotaExhausted);
+        return { ok: true, action: 'invite_quota_exhausted' };
+      }
+      await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'invite_created', nowIso });
+      const deepLink = buildInviteDeepLink(env.TELEGRAM_BOT_USERNAME, created.invite.code);
+      await tg.sendMessage(chatId, m.inviteCreated(created.invite.code, deepLink, created.remainingQuota));
+      return { ok: true, action: 'invite_created' };
+    }
+
+    const summary = await repo.listUserInvites(tenant.tenantId, tgHash);
+    const activeCodes = summary.invites
+      .filter((i) => !i.revokedAt && i.usedCount < i.maxUses)
+      .map((i) => i.code);
+    await tg.sendMessage(
+      chatId,
+      m.inviteSummary({
+        quota: summary.quota,
+        remaining: summary.remainingQuota,
+        referredCount: summary.referredCount,
+        activeCodes,
+      }),
+      summary.remainingQuota > 0
+        ? { inline_keyboard: [[{ text: m.createInviteBtn, callback_data: 'invite:create' }]] }
+        : undefined
+    );
+    return { ok: true, action: 'invite_summary' };
   }
 
   // 3) 1-click export
   if (text === '/export') {
     const exported = await repo.exportTenantData(tenant.tenantId);
-    await tg.sendMessage(
-      chatId,
-      `Экспорт готов: образов — ${exported.looks.length}, вещей — ${exported.wardrobe.length}. Полный JSON доступен во вкладке «Данные» в Mini App.`
-    );
+    await tg.sendMessage(chatId, m.exportReady(exported.looks.length, exported.wardrobe.length));
     return { ok: true, action: 'export' };
   }
 
   // 4) 1-click hard delete (D1 + R2)
   if (text === '/delete_me') {
-    const { deletedR2Keys } = await repo.hardDeleteTenant(tenant.tenantId);
+    const { deletedR2Keys } = await repo.hardDeleteTenant(tenant.tenantId, nowIso);
     if (deletedR2Keys.length > 0) {
       await media.delete(deletedR2Keys);
     }
-    await tg.sendMessage(chatId, 'Все твои образы, гардероб, настройки стиля и фотографии полностью удалены.');
+    await tg.sendMessage(chatId, m.hardDeleted);
     return { ok: true, action: 'hard_deleted' };
   }
 
-  // 4b) Tier 0 ($0) Daily Outfit suggestion from real passive wardrobe (Discovery H-01 / H-05)
+  // 4b) Tier 0 ($0) Daily Outfit suggestion from real passive wardrobe
   if (text === '/outfit' || text.startsWith('/outfit ')) {
     const occasion = text.slice('/outfit'.length).trim();
     const wardrobe = await repo.listWardrobe(tenant.tenantId);
-    const plan = suggestDailyOutfits(wardrobe, occasion);
+    const plan = suggestDailyOutfits(wardrobe, occasion, tenant.locale);
     await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'outfit_requested', nowIso });
     if (plan.options.length === 0) {
       await tg.sendMessage(chatId, plan.note);
       return { ok: true, action: 'outfit_insufficient' };
     }
     const lines = [
-      `Подборка из твоего реального шкафа${occasion ? ` (${occasion})` : ''}:`,
+      m.outfitHeader(occasion),
       '',
       ...plan.options.map(
         (opt) => `• ${opt.title}: ${opt.items.map((i) => `${i.code} ${i.title}`).join(' + ')}`
@@ -219,88 +531,82 @@ export async function handleTelegramUpdate(params: {
     return { ok: true, action: 'outfit_suggested' };
   }
 
-  // 4c) Tier 0 ($0) Travel Capsule planner (Discovery H-05)
+  // 4c) Tier 0 ($0) Travel Capsule planner
   if (text === '/capsule' || text.startsWith('/capsule ')) {
     const rawArgs = text.slice('/capsule'.length).trim();
     const daysMatch = rawArgs.match(/\b(\d{1,2})\b/);
     const days = daysMatch ? Number(daysMatch[1]) : 3;
-    const occasion = rawArgs.replace(/\b\d{1,2}\b/, '').trim() || 'поездка';
-    const rainyOrCold = /(дожд|холод|прохлад|осень|зим|ветер|rain|cold)/i.test(rawArgs);
+    const occasion = rawArgs.replace(/\b\d{1,2}\b/, '').trim() || m.defaultTripOccasion;
+    const rainyOrCold = /(дожд|холод|прохлад|осень|зим|ветер|rain|cold|regen|kalt|winter|herbst)/i.test(rawArgs);
     const wardrobe = await repo.listWardrobe(tenant.tenantId);
-    const capsule = buildDeterministicTravelCapsule(wardrobe, { days, occasion, rainyOrCold });
+    const capsule = buildDeterministicTravelCapsule(wardrobe, {
+      days,
+      occasion,
+      rainyOrCold,
+      locale: tenant.locale,
+    });
     await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'capsule_requested', nowIso });
 
     if (capsule.selectedItems.length === 0) {
-      await tg.sendMessage(
-        chatId,
-        'В пассивном шкафу пока нет вещей для капсулы. Пришли 1–2 утренних селфи, и я соберу капсулу из твоих реальных вещей.'
-      );
+      await tg.sendMessage(chatId, m.capsuleEmpty);
       return { ok: true, action: 'capsule_insufficient' };
     }
 
     const lines = [
-      `Капсула на ${capsule.days} дн. (${capsule.occasion}, Tier 0 · $0):`,
-      `Вещей в чемодан: ${capsule.selectedItems.length} — ${capsule.selectedItems.map((i) => `${i.code} ${i.title}`).join(', ')}`,
-      '',
-      ...capsule.dayPlans.map(
-        (dp) => `День ${dp.day}: ${dp.items.map((i) => i.title).join(' + ') || dp.note}`
+      m.capsuleHeader(
+        capsule.days,
+        capsule.occasion,
+        capsule.selectedItems.length,
+        capsule.selectedItems.map((i) => `${i.code} ${i.title}`).join(', ')
       ),
-      ...(capsule.gaps.length > 0 ? ['', 'Пробелы шкафа:', ...capsule.gaps.map((g) => `• ${g}`)] : []),
+      '',
+      ...capsule.dayPlans.map((dp) => m.capsuleDay(dp.day, dp.items.map((i) => i.title).join(' + ') || dp.note)),
+      ...(capsule.gaps.length > 0 ? ['', m.capsuleGapsHeader, ...capsule.gaps.map((g) => `• ${g}`)] : []),
     ];
     await tg.sendMessage(chatId, lines.join('\n'));
     return { ok: true, action: 'capsule_built' };
   }
 
-  // 4d) Tier 0 ($0) Weekly Wardrobe Digest (Discovery H-07 — D7 Retention driver)
+  // 4d) Tier 0 ($0) Weekly Wardrobe Digest
   if (text === '/digest') {
     const [wardrobe, looks] = await Promise.all([
       repo.listWardrobe(tenant.tenantId),
       repo.listLooks(tenant.tenantId, 30),
     ]);
-    const digest = buildWeeklyWardrobeDigest(wardrobe, looks, nowIso);
+    const digest = buildWeeklyWardrobeDigest(wardrobe, looks, nowIso, tenant.locale);
     await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'weekly_digest_viewed', nowIso });
     await tg.sendMessage(chatId, digest.summaryText);
     return { ok: true, action: 'digest_sent' };
   }
 
-  // 4e) Tier 0 ($0) Active Style Overlay inspection & instant reset (/style, /style reset)
-  if (text === '/style' || text === '/style reset' || /^сброс(ь|ить)\s+стиль$/i.test(text)) {
-    if (text === '/style reset' || /^сброс(ь|ить)\s+стиль$/i.test(text)) {
+  // 4e) Tier 0 ($0) Active Style Overlay inspection & instant reset
+  if (
+    text === '/style' ||
+    text === '/style reset' ||
+    /^(сброс(ь|ить)\s+стиль|reset\s+style|stil\s+zurücksetzen)$/i.test(text)
+  ) {
+    if (text === '/style reset' || /^(сброс(ь|ить)\s+стиль|reset\s+style|stil\s+zurücksetzen)$/i.test(text)) {
       await repo.resetStyleOverlay(tenant.tenantId);
       await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'style_overlay_reset', nowIso });
-      await tg.sendMessage(
-        chatId,
-        'Стилевой слой сброшен к базовому протоколу «Критика 2.0» (прямой честный тон, средняя строгость).'
-      );
+      await tg.sendMessage(chatId, m.styleReset);
       return { ok: true, action: 'style_reset' };
     }
 
     const overlay = await repo.getStyleOverlay(tenant.tenantId);
     if (!overlay) {
-      await tg.sendMessage(
-        chatId,
-        [
-          'Активный режим: базовая «Критика 2.0» (прямой честный тон, средняя строгость, без лести).',
-          '',
-          'Чтобы настроить под себя, просто напиши обычным сообщением в чат:',
-          '• «смягчи тон, говори бережнее»',
-          '• «будь ещё критичнее»',
-          '• «мой ориентир — sprezzatura» или «хочу эстетику 90-х»',
-          '• «сбрось стиль» (или /style reset) — вернуть базовый режим.',
-        ].join('\n')
-      );
+      await tg.sendMessage(chatId, m.styleDefault);
       return { ok: true, action: 'style_shown_default' };
     }
 
     const r = overlay.compiledRules;
     const lines = [
-      `Активный стилевой слой (v${overlay.version}):`,
-      `• Тон: ${r.tone} (строгость: ${r.strictness})`,
-      r.targetAesthetic ? `• Ориентир: ${r.targetAesthetic}` : null,
-      r.hardPreferences.length > 0 ? `• Жёсткие предпочтения: ${r.hardPreferences.join('; ')}` : null,
-      r.customRules.length > 0 ? `• Свои правила: ${r.customRules.slice(-4).join('; ')}` : null,
+      m.styleCustomHeader(overlay.version),
+      m.styleToneLine(r.tone, r.strictness),
+      r.targetAesthetic ? m.styleAestheticLine(r.targetAesthetic) : null,
+      r.hardPreferences.length > 0 ? m.styleHardPrefsLine(r.hardPreferences.join('; ')) : null,
+      r.customRules.length > 0 ? m.styleCustomRulesLine(r.customRules.slice(-4).join('; ')) : null,
       '',
-      'Напиши новое пожелание текстом в чат, чтобы дополнить слой, или /style reset для сброса к «Критике 2.0».',
+      m.styleCustomFooter,
     ].filter(Boolean);
     await tg.sendMessage(chatId, lines.join('\n'));
     return { ok: true, action: 'style_shown_custom' };
@@ -308,26 +614,7 @@ export async function handleTelegramUpdate(params: {
 
   // 4f) Tier 0 ($0) Quick Help (/help)
   if (text === '/help') {
-    await tg.sendMessage(
-      chatId,
-      [
-        'Sprezzo — справка по командам:',
-        '',
-        '📸 Отправь фото в полный рост (с подписью повода/погоды) — получишь честный разбор и пополнение пассивного шкафа.',
-        '💬 Напиши любое текстовое пожелание — обновишь тон или эстетику разборов (например, «смягчи тон» или «ориентир — minimal»).',
-        '',
-        'Бесплатные команды из твоего шкафа ($0 API):',
-        '• /outfit [повод] — 2–3 готовых образа из твоих вещей',
-        '• /capsule [дни повод] — капсула в поездку (например, /capsule 3 командировка дождь)',
-        '• /digest — дайджест гардероба за 7 дней и «забытые» вещи',
-        '• /style — посмотреть текущие настройки стиля (/style reset — сброс)',
-        '• /feedback <текст> — отправить идею, баг или отзыв напрямую продуктовому агенту (анонимно)',
-        '',
-        'Приватность и данные:',
-        '• /export — выгрузка данных (JSON в Mini App)',
-        '• /delete_me — полное удаление фото, образов и гардероба (D1 + R2)',
-      ].join('\n')
-    );
+    await tg.sendMessage(chatId, m.helpText);
     return { ok: true, action: 'help_sent' };
   }
 
@@ -335,15 +622,7 @@ export async function handleTelegramUpdate(params: {
   if (text === '/feedback' || /^\/feedback(?:@[A-Za-z0-9_]+)?(?:\s+[\s\S]*)?$/i.test(text)) {
     const feedbackBody = text.replace(/^\/feedback(?:@[A-Za-z0-9_]+)?\s*/i, '').trim();
     if (!feedbackBody) {
-      await tg.sendMessage(
-        chatId,
-        [
-          'Напиши отзыв, идею или описание бага одним сообщением после команды, например:',
-          '/feedback не узнал мою куртку из прошлого фото',
-          '',
-          'Сообщение уйдёт напрямую продуктовому агенту Sprezzo — анонимно, без привязки к твоим фото и контактам ($0).',
-        ].join('\n')
-      );
+      await tg.sendMessage(chatId, m.feedbackPrompt);
       return { ok: true, action: 'feedback_prompted' };
     }
 
@@ -356,7 +635,7 @@ export async function handleTelegramUpdate(params: {
       expiresAtIso: dayExpiresIso,
     });
     if (!fbRate.allowed) {
-      await tg.sendMessage(chatId, 'Дневной лимит сообщений в /feedback (10/день) исчерпан. Попробуй снова завтра.');
+      await tg.sendMessage(chatId, m.feedbackRateLimited);
       return { ok: true, action: 'feedback_rate_limit_reached' };
     }
 
@@ -368,27 +647,31 @@ export async function handleTelegramUpdate(params: {
       nowIso,
     });
     await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'feedback_submitted', nowIso });
-    await tg.sendMessage(
-      chatId,
-      'Спасибо! Передал напрямую продуктовому агенту Sprezzo (анонимно, без привязки к твоим фото и контактам).'
-    );
+    await tg.sendMessage(chatId, m.feedbackSubmitted);
     return { ok: true, action: 'feedback_submitted' };
   }
 
-  // 5) Morning selfie photo flow (Zero-EXIF + SHA-256 dedup + 3-Tier Gateway)
+  // 5) Morning selfie photo flow (Invite Gate + Consent Gate + Zero-EXIF + SHA-256 dedup + Hard Limits + 3-Tier Gateway)
   if (msg.photo && msg.photo.length > 0) {
+    if (env.INVITE_ONLY_MODE === 'true' && !tenant.inviteCodeUsed && !isAdminTelegramUser(msg.from.id, env)) {
+      await tg.sendMessage(chatId, m.inviteRequired);
+      return { ok: true, action: 'invite_required' };
+    }
+
+    if (env.REQUIRE_LEGAL_CONSENT !== 'false' && !repo.hasAcceptedLegal(tenant)) {
+      await tg.sendMessage(chatId, m.consentRequired, buildLegalKeyboard(tenant.locale, false));
+      return { ok: true, action: 'consent_required' };
+    }
+
     const bestPhoto = msg.photo[msg.photo.length - 1]!;
     if (bestPhoto.file_size && bestPhoto.file_size > MAX_PHOTO_BYTES) {
-      await tg.sendMessage(chatId, 'Фото слишком большое (>10 МБ). Пришли, пожалуйста, обычный кадр.');
+      await tg.sendMessage(chatId, m.photoTooLarge);
       return { ok: true, action: 'photo_too_large' };
     }
 
     const monthlyCount = await repo.countMonthlyLooks(tenant.tenantId, nowIso.slice(0, 7));
     if (monthlyCount >= tenant.monthlyLookLimit) {
-      await tg.sendMessage(
-        chatId,
-        `Месячный бета-лимит разборов (${tenant.monthlyLookLimit}) исчерпан. Гардероб и история в Mini App полностью доступны.`
-      );
+      await tg.sendMessage(chatId, m.monthlyLimitReached(tenant.monthlyLookLimit));
       return { ok: true, action: 'monthly_limit_reached' };
     }
 
@@ -403,13 +686,30 @@ export async function handleTelegramUpdate(params: {
       if (existingLook) {
         await tg.sendMessage(
           chatId,
-          `Этот кадр уже разобран ранее (повторный вызов AI не тратил лимит):\n\n${formatCritiqueForTelegram(existingLook.review, [])}`
+          `${m.dedupNotice}\n\n${formatCritiqueForTelegram(existingLook.review, [], tenant.locale)}`
         );
         return { ok: true, action: 'photo_dedup_hit' };
       }
     }
 
-    // Hourly anti-abuse rate limit (Constitution §2.3: default 5 photos/hour)
+    // Hard per-user anti-abuse check BEFORE consuming hourly bucket or uploading to R2
+    try {
+      await gateway.assertUserWithinHardLimits(tgHash, nowIso);
+    } catch (err) {
+      if (err instanceof UserQuotaExceededError) {
+        await repo.recordProductEvent({
+          tenantHash: tgHash,
+          eventName: 'user_quota_exceeded',
+          featureFlags: { metric: err.metric, current: err.current, limit: err.limit },
+          nowIso,
+        });
+        await tg.sendMessage(chatId, m.userQuotaExceeded(err.metric));
+        return { ok: true, action: 'user_quota_exceeded' };
+      }
+      throw err;
+    }
+
+    // Hourly anti-abuse rate limit (default 5 photos/hour)
     const hourlyLimit = Math.max(1, Number(env.HOURLY_PHOTO_LIMIT ?? 5));
     const { bucketKey, expiresAtIso } = buildHourlyPhotoBucket(nowIso);
     const rate = await repo.checkAndConsumeRateLimit({
@@ -425,10 +725,7 @@ export async function handleTelegramUpdate(params: {
         featureFlags: { bucket: 'hourly_photo', limit: rate.limit, currentCount: rate.currentCount },
         nowIso,
       });
-      await tg.sendMessage(
-        chatId,
-        `Сработал защитный лимит: не более ${rate.limit} новых фото в час. Попробуй снова в следующем часе — гардероб, /outfit, /capsule и /digest доступны без ограничений ($0).`
-      );
+      await tg.sendMessage(chatId, m.hourlyRateLimited(rate.limit));
       return { ok: true, action: 'hourly_rate_limit_reached' };
     }
 
@@ -451,6 +748,7 @@ export async function handleTelegramUpdate(params: {
         wardrobe,
         recentLooks,
         overlay: overlay?.compiledRules ?? null,
+        locale: tenant.locale,
         nowIso,
       });
 
@@ -469,6 +767,7 @@ export async function handleTelegramUpdate(params: {
         tenantHash: tgHash,
         eventName: 'first_feedback_or_look_completed',
         promptVersion: analysis.promptVersion,
+        featureFlags: { locale: tenant.locale },
         nowIso,
       });
 
@@ -476,20 +775,17 @@ export async function handleTelegramUpdate(params: {
       const inlineKeyboard: Array<Array<{ text: string; callback_data?: string; web_app?: { url: string } }>> = unconfirmed
         .slice(0, 4)
         .map((item) => [
-          { text: `✓ Подтвердить: ${item.code} ${item.title.slice(0, 28)}`, callback_data: `confirm:${item.itemId}` },
+          { text: m.confirmItemBtn(item.code, item.title), callback_data: `confirm:${item.itemId}` },
         ]);
       inlineKeyboard.push([
-        { text: '👍 Полезно', callback_data: `fb:useful:${saved.look.lookId}` },
-        { text: '⚠️ Ошибка факта', callback_data: `fb:wrong:${saved.look.lookId}` },
+        { text: m.usefulBtn, callback_data: `fb:useful:${saved.look.lookId}` },
+        { text: m.wrongFactBtn, callback_data: `fb:wrong:${saved.look.lookId}` },
       ]);
       if (env.MINIAPP_URL) {
-        inlineKeyboard.push([{ text: 'Открыть гардероб', web_app: { url: env.MINIAPP_URL } }]);
+        inlineKeyboard.push([{ text: m.openWardrobeBtn, web_app: { url: env.MINIAPP_URL } }]);
       }
 
-      const privacyReceipt =
-        recentLooks.length === 0
-          ? '\n\n🔒 Privacy receipt: EXIF/GPS вырезан на лету до сохранения • без распознавания лиц • /delete_me удаляет всё в 1 клик.'
-          : '';
+      const privacyReceipt = recentLooks.length === 0 ? m.privacyReceipt : '';
       const newlyAdded = saved.items
         .filter((i) => !i.confirmedByUser && i.wearCount <= 1)
         .map((i) => `${i.code}: ${i.title}`);
@@ -497,16 +793,23 @@ export async function handleTelegramUpdate(params: {
         .filter((i) => i.confirmedByUser || i.wearCount > 1)
         .map((i) => `${i.code}: ${i.title}`);
       const replyText =
-        formatCritiqueForTelegram(analysis.verdict, { newlyAdded, matchedExisting }) + privacyReceipt;
+        formatCritiqueForTelegram(analysis.verdict, { newlyAdded, matchedExisting }, tenant.locale) + privacyReceipt;
       await tg.sendMessage(chatId, replyText, inlineKeyboard.length > 0 ? { inline_keyboard: inlineKeyboard } : undefined);
       return { ok: true, action: 'look_analyzed' };
     } catch (err) {
       if (err instanceof BudgetKillSwitchError) {
-        await tg.sendMessage(
-          chatId,
-          'Месячный бюджет AI-разборов бета-стенда временно на паузе (сработал защитный лимит). Твой гардероб и история в Mini App полностью доступны.'
-        );
+        await tg.sendMessage(chatId, m.budgetKillSwitch);
         return { ok: true, action: 'budget_kill_switch' };
+      }
+      if (err instanceof UserQuotaExceededError) {
+        await repo.recordProductEvent({
+          tenantHash: tgHash,
+          eventName: 'user_quota_exceeded',
+          featureFlags: { metric: err.metric, current: err.current, limit: err.limit },
+          nowIso,
+        });
+        await tg.sendMessage(chatId, m.userQuotaExceeded(err.metric));
+        return { ok: true, action: 'user_quota_exceeded' };
       }
       const rawMsg = err instanceof Error ? err.message : String(err);
       const safeMsg = rawMsg
@@ -520,41 +823,63 @@ export async function handleTelegramUpdate(params: {
         featureFlags: { error: safeMsg },
         nowIso,
       });
-      await tg.sendMessage(
-        chatId,
-        `Не удалось разобрать фото (${safeMsg.slice(0, 140)}). Попробуй ещё раз чуть позже — ошибка зафиксирована в диагностике.`
-      );
+      await tg.sendMessage(chatId, m.photoError(safeMsg.slice(0, 140)));
       return { ok: true, action: 'photo_error' };
     }
   }
 
   // 6) Natural-language style & tone customization (Layer 2 user_style_overlay)
   if (text.length > 0 && !text.startsWith('/')) {
+    if (env.INVITE_ONLY_MODE === 'true' && !tenant.inviteCodeUsed && !isAdminTelegramUser(msg.from.id, env)) {
+      await tg.sendMessage(chatId, m.inviteRequired);
+      return { ok: true, action: 'invite_required' };
+    }
+    if (env.REQUIRE_LEGAL_CONSENT !== 'false' && !repo.hasAcceptedLegal(tenant)) {
+      await tg.sendMessage(chatId, m.consentRequired, buildLegalKeyboard(tenant.locale, false));
+      return { ok: true, action: 'consent_required' };
+    }
+
     const existing = await repo.getStyleOverlay(tenant.tenantId);
     const sessionId = `ovr_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
-    const compiled = await gateway.compileUserStyleOverlay({
-      tenantHash: tgHash,
-      sessionId,
-      currentRules: existing?.compiledRules ?? null,
-      instruction: text,
-      nowIso,
-    });
-    const savedOverlay = await repo.upsertStyleOverlay(tenant.tenantId, text, compiled.rules, nowIso);
-    await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'style_overlay_updated', nowIso });
+    try {
+      const compiled = await gateway.compileUserStyleOverlay({
+        tenantHash: tgHash,
+        sessionId,
+        currentRules: existing?.compiledRules ?? null,
+        instruction: text,
+        nowIso,
+      });
+      const savedOverlay = await repo.upsertStyleOverlay(tenant.tenantId, text, compiled.rules, nowIso);
+      await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'style_overlay_updated', nowIso });
 
-    await tg.sendMessage(
-      chatId,
-      [
-        `Стилевой слой обновлён (v${savedOverlay.version}):`,
-        `• Тон: ${savedOverlay.compiledRules.tone} (строгость: ${savedOverlay.compiledRules.strictness})`,
-        savedOverlay.compiledRules.targetAesthetic ? `• Ориентир: ${savedOverlay.compiledRules.targetAesthetic}` : null,
-        '',
-        'Следующий разбор автоматически учтёт это правило. Сбросить к базовой «Критике 2.0» можно в Mini App или фразой «сбрось стиль».',
-      ]
-        .filter(Boolean)
-        .join('\n')
-    );
-    return { ok: true, action: 'overlay_updated' };
+      await tg.sendMessage(
+        chatId,
+        [
+          m.styleUpdatedHeader(savedOverlay.version),
+          m.styleToneLine(savedOverlay.compiledRules.tone, savedOverlay.compiledRules.strictness),
+          savedOverlay.compiledRules.targetAesthetic
+            ? m.styleAestheticLine(savedOverlay.compiledRules.targetAesthetic)
+            : null,
+          '',
+          m.styleUpdatedFooter,
+        ]
+          .filter(Boolean)
+          .join('\n')
+      );
+      return { ok: true, action: 'overlay_updated' };
+    } catch (err) {
+      if (err instanceof UserQuotaExceededError) {
+        await repo.recordProductEvent({
+          tenantHash: tgHash,
+          eventName: 'user_quota_exceeded',
+          featureFlags: { metric: err.metric, current: err.current, limit: err.limit },
+          nowIso,
+        });
+        await tg.sendMessage(chatId, m.userQuotaExceeded(err.metric));
+        return { ok: true, action: 'user_quota_exceeded' };
+      }
+      throw err;
+    }
   }
 
   return { ok: true, action: 'noop' };

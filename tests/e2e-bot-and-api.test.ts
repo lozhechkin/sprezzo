@@ -63,13 +63,19 @@ describe('E2E Telegram Bot + Mini App Worker Flow', () => {
         env
       );
 
-    // 1) /start
+    // 1) /start -> explicit legal consent acceptance
     const rStart = await postWebhook({
       update_id: 10,
       message: { message_id: 1, from: { id: 42 }, chat: { id: 42 }, text: '/start' },
     });
     expect((await rStart.json()).action).toBe('start');
     expect(sentMessages[0]!.text).toContain('Критика 2.0');
+
+    const rConsent = await postWebhook({
+      update_id: 1001,
+      callback_query: { id: 'cb_consent_42', from: { id: 42 }, data: 'consent:accept' },
+    });
+    expect((await rConsent.json()).action).toBe('legal_consent_accepted');
 
     // 2) Morning selfie -> Critique 2.0 + passive wardrobe extraction
     const rPhoto = await postWebhook({
