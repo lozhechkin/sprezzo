@@ -15,6 +15,13 @@ function normalizeLocale(raw: unknown): LandingLocale {
   return 'en';
 }
 
+function parseMaxPerHour(raw: string | undefined, fallback = 5): number {
+  if (raw == null || raw.trim() === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) return fallback;
+  return Math.floor(n);
+}
+
 async function sha256Hex(input: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
   return Array.from(new Uint8Array(buf))
@@ -42,12 +49,21 @@ export async function handleWaitlistRequest(
     return jsonResponse({ ok: false, error: 'method_not_allowed' }, 405);
   }
 
-  let body: Record<string, unknown>;
+  const contentType = (request.headers.get('Content-Type') ?? '').toLowerCase();
+  if (!contentType.includes('application/json')) {
+    return jsonResponse({ ok: false, error: 'unsupported_media_type' }, 415);
+  }
+
+  let rawBody: unknown;
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    rawBody = await request.json();
   } catch {
     return jsonResponse({ ok: false, error: 'invalid_json' }, 400);
   }
+  if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+    return jsonResponse({ ok: false, error: 'invalid_json' }, 400);
+  }
+  const body = rawBody as Record<string, unknown>;
 
   const locale = normalizeLocale(body.locale);
 
@@ -79,8 +95,8 @@ export async function handleWaitlistRequest(
     'unknown';
   const ipHash = await sha256Hex(`sprezzo-wl:${rawIp}`);
 
-  // Per-IP hourly anti-spam cap (default 5 signups/hour)
-  const maxPerHour = Math.max(1, Number(env.WAITLIST_MAX_PER_IP_HOUR ?? 5));
+  // Per-IP hourly anti-spam cap (default 5 signups/hour; guarded against non-numeric env var)
+  const maxPerHour = parseMaxPerHour(env.WAITLIST_MAX_PER_IP_HOUR, 5);
   const hourPrefix = nowIso.slice(0, 13);
   const ipCountRow = await env.WAITLIST_DB
     .prepare('SELECT COUNT(*) as cnt FROM waitlist_signups WHERE ip_hash = ? AND created_at LIKE ?')
@@ -99,13 +115,25 @@ export async function handleWaitlistRequest(
   }
 
   const id = `wl_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
-  await env.WAITLIST_DB
-    .prepare(
-      `INSERT INTO waitlist_signups (id, email, locale, referral_source, ip_hash, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    )
-    .bind(id, email, locale, referralSource, ipHash, nowIso)
-    .run();
+  try {
+    const insertRes = (await env.WAITLIST_DB
+      .prepare(
+        `INSERT OR IGNORE INTO waitlist_signups (id, email, locale, referral_source, ip_hash, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .bind(id, email, locale, referralSource, ipHash, nowIso)
+      .run()) as { success: boolean; meta?: { changes?: number } };
+
+    if (insertRes.meta?.changes !== undefined && insertRes.meta.changes === 0) {
+      return jsonResponse({ ok: true, status: 'already_joined', locale }, 200);
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/unique|constraint/i.test(msg)) {
+      return jsonResponse({ ok: true, status: 'already_joined', locale }, 200);
+    }
+    throw err;
+  }
 
   return jsonResponse({ ok: true, status: 'joined', locale }, 201);
 }

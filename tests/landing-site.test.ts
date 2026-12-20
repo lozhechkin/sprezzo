@@ -28,8 +28,8 @@ function createWaitlistD1(): SqlDatabase {
           return { results: rows as T[] };
         },
         async run(): Promise<{ success: boolean }> {
-          sqlite.prepare(query).run(...(bound as never[]));
-          return { success: true };
+          const res = sqlite.prepare(query).run(...(bound as never[])) as { changes?: number | bigint };
+          return { success: true, meta: { changes: Number(res?.changes ?? 0) } } as { success: boolean };
         },
       };
       return stmt;
@@ -135,9 +135,35 @@ describe('Promo Landing (sprezzo.style · EN / RU / DE), Strict CSP, Video Spec 
     const env = { WAITLIST_DB: db, WAITLIST_MAX_PER_IP_HOUR: '2' };
     const nowIso = '2026-12-20T10:15:00.000Z';
 
-    // 1) Method guard
+    // 1) Method guard & Content-Type guard
     const getRes = await handleWaitlistRequest(new Request('https://sprezzo.style/api/waitlist', { method: 'GET' }), env, nowIso);
     expect(getRes.status).toBe(405);
+
+    const badCtRes = await handleWaitlistRequest(
+      new Request('https://sprezzo.style/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ email: 'plain@example.com' }),
+      }),
+      env,
+      nowIso
+    );
+    expect(badCtRes.status).toBe(415);
+
+    // 1b) Non-object JSON payloads (null / array) rejected with 400 invalid_json
+    for (const rawPayload of ['null', '[]', '"str"']) {
+      const nonObjRes = await handleWaitlistRequest(
+        new Request('https://sprezzo.style/api/waitlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+          body: rawPayload,
+        }),
+        env,
+        nowIso
+      );
+      expect(nonObjRes.status).toBe(400);
+      expect(((await nonObjRes.json()) as { error: string }).error).toBe('invalid_json');
+    }
 
     // 2) Invalid email rejected
     const badRes = await handleWaitlistRequest(
@@ -223,5 +249,36 @@ describe('Promo Landing (sprezzo.style · EN / RU / DE), Strict CSP, Video Spec 
       nowIso
     );
     expect(thirdRateLimited.status).toBe(429);
+
+    // 7) Non-numeric WAITLIST_MAX_PER_IP_HOUR falls back to safe default (5/hr) instead of disabling rate-limit
+    const badEnv = { WAITLIST_DB: db, WAITLIST_MAX_PER_IP_HOUR: 'not-a-number' };
+    for (let i = 1; i <= 5; i++) {
+      const r = await handleWaitlistRequest(
+        new Request('https://sprezzo.style/api/waitlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.99' },
+          body: JSON.stringify({ email: `u${i}@example.com`, locale: 'en' }),
+        }),
+        badEnv,
+        nowIso
+      );
+      expect(r.status).toBe(201);
+    }
+    const sixth = await handleWaitlistRequest(
+      new Request('https://sprezzo.style/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.99' },
+        body: JSON.stringify({ email: 'u6@example.com', locale: 'en' }),
+      }),
+      badEnv,
+      nowIso
+    );
+    expect(sixth.status).toBe(429);
+
+    // 8) Verify isolated Pages deploy workflow enforces main ref & apps/landing working-directory for Pages Functions discovery
+    const wf = readFileSync(resolve(process.cwd(), '.github/workflows/deploy-landing.yml'), 'utf-8');
+    expect(wf).toContain("github.ref == 'refs/heads/main'");
+    expect(wf).toContain('working-directory: apps/landing');
+    expect(wf).toContain('wrangler@4 pages deploy dist');
   });
 });
