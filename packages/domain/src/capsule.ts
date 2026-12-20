@@ -1,9 +1,10 @@
-import type { GarmentCategory, WardrobeItem } from './types.js';
+import type { GarmentCategory, Locale, WardrobeItem } from './types.js';
 
 export interface CapsuleRequest {
   days: number;
   occasion: string;
   rainyOrCold?: boolean;
+  locale?: Locale;
 }
 
 export interface CapsuleDayPlan {
@@ -20,6 +21,66 @@ export interface CapsulePlan {
   gaps: string[];
 }
 
+const CAPSULE_STRINGS: Record<
+  Locale,
+  {
+    defaultOccasion: string;
+    gapShoes: string;
+    gapBottoms: string;
+    gapTops: (days: number, count: number) => string;
+    gapOuterwear: string;
+    dayNote: (occasion: string) => string;
+    dayInsufficient: string;
+    outfitNeedMore: string;
+    outfitTitle: (idx: number, occasion: string) => string;
+    outfitDefaultOccasion: string;
+    outfitNote: string;
+  }
+> = {
+  ru: {
+    defaultOccasion: 'поездка',
+    gapShoes: 'В гардеробе пока не зафиксирована обувь (пришли кадр в полный рост).',
+    gapBottoms: 'Нет зафиксированного низа/платьев для базовой ротации.',
+    gapTops: (days, count) => `Для ${days} дн. в пассивном шкафу найдено только ${count} верха/трикотажа.`,
+    gapOuterwear: 'Указана прохладная/дождливая погода, но верхняя одежда в шкафу пока не размечена.',
+    dayNote: (occasion) => `Собрано из реальных вещей шкафа (${occasion})`,
+    dayInsufficient: 'Недостаточно вещей в шкафу',
+    outfitNeedMore:
+      'В пассивном гардеробе пока меньше 2 вещей. Пришли 1–2 утренних селфи, и я соберу варианты из твоих реальных вещей.',
+    outfitTitle: (idx, occasion) => `Вариант ${idx} (${occasion})`,
+    outfitDefaultOccasion: 'на день',
+    outfitNote: 'Подобрано детерминированно (Tier 0, $0) строго из твоего пассивного гардероба.',
+  },
+  en: {
+    defaultOccasion: 'trip',
+    gapShoes: 'No shoes detected in your wardrobe yet (send a full-length mirror selfie).',
+    gapBottoms: 'No bottoms or dresses recorded yet for a base rotation.',
+    gapTops: (days, count) => `Only ${count} top/knit item(s) found in your closet for ${days} days.`,
+    gapOuterwear: 'Cool or rainy weather specified, but no outerwear is logged in your closet yet.',
+    dayNote: (occasion) => `Built strictly from your real closet (${occasion})`,
+    dayInsufficient: 'Not enough items in closet yet',
+    outfitNeedMore:
+      'Your passive closet has fewer than 2 items so far. Send 1–2 morning selfies and I will suggest outfits from your real wardrobe.',
+    outfitTitle: (idx, occasion) => `Option ${idx} (${occasion})`,
+    outfitDefaultOccasion: 'daily',
+    outfitNote: 'Built deterministically (Tier 0, $0) strictly from your passive wardrobe.',
+  },
+  de: {
+    defaultOccasion: 'Reise',
+    gapShoes: 'In deiner Garderobe sind noch keine Schuhe erfasst (sende ein Ganzkörper-Selfie).',
+    gapBottoms: 'Noch keine Hosen/Röcke oder Kleider für die Grundrotation erfasst.',
+    gapTops: (days, count) => `Für ${days} Tage wurden nur ${count} Oberteil(e)/Strickteile im Schrank gefunden.`,
+    gapOuterwear: 'Kühles/regnerisches Wetter angegeben, aber noch keine Oberbekleidung im Schrank erfasst.',
+    dayNote: (occasion) => `Aus deinen echten Kleidungsstücken zusammengestellt (${occasion})`,
+    dayInsufficient: 'Noch zu wenige Teile im Kleiderschrank',
+    outfitNeedMore:
+      'Dein passiver Kleiderschrank enthält erst weniger als 2 Teile. Sende 1–2 Morgen-Selfies, dann schlage ich Outfits aus deiner echten Garderobe vor.',
+    outfitTitle: (idx, occasion) => `Variante ${idx} (${occasion})`,
+    outfitDefaultOccasion: 'für heute',
+    outfitNote: 'Deterministisch (Tier 0, $0) ausschließlich aus deiner passiven Garderobe erstellt.',
+  },
+};
+
 /**
  * Deterministic Tier 0 ($0) Travel Capsule & Daily Outfit planner grounded strictly
  * in the user's real passive wardrobe (Constitution v1.0: Unit-Cost Discipline + zero purchase pushing).
@@ -28,6 +89,8 @@ export function buildDeterministicTravelCapsule(
   wardrobe: WardrobeItem[],
   req: CapsuleRequest
 ): CapsulePlan {
+  const locale = req.locale ?? 'ru';
+  const s = CAPSULE_STRINGS[locale];
   const days = Math.max(1, Math.min(14, Math.round(req.days || 3)));
   const active = wardrobe.filter((w) => !w.mergedIntoItemId);
   const byCat = (cats: GarmentCategory[]) =>
@@ -55,13 +118,13 @@ export function buildDeterministicTravelCapsule(
   ];
 
   const gaps: string[] = [];
-  if (shoes.length === 0) gaps.push('В гардеробе пока не зафиксирована обувь (пришли кадр в полный рост).');
-  if (bottoms.length === 0 && dresses.length === 0) gaps.push('Нет зафиксированного низа/платьев для базовой ротации.');
+  if (shoes.length === 0) gaps.push(s.gapShoes);
+  if (bottoms.length === 0 && dresses.length === 0) gaps.push(s.gapBottoms);
   if (tops.length < Math.min(days, 3) && dresses.length === 0) {
-    gaps.push(`Для ${days} дн. в пассивном шкафу найдено только ${tops.length} верха/трикотажа.`);
+    gaps.push(s.gapTops(days, tops.length));
   }
   if (req.rainyOrCold && outerwear.length === 0) {
-    gaps.push('Указана прохладная/дождливая погода, но верхняя одежда в шкафу пока не размечена.');
+    gaps.push(s.gapOuterwear);
   }
 
   const dayPlans: CapsuleDayPlan[] = [];
@@ -87,7 +150,7 @@ export function buildDeterministicTravelCapsule(
     dayPlans.push({
       day: d,
       items: dayItems,
-      note: dayItems.length > 0 ? `Собрано из реальных вещей шкафа (${req.occasion || 'поездка'})` : 'Недостаточно вещей в шкафу',
+      note: dayItems.length > 0 ? s.dayNote(req.occasion || s.defaultOccasion) : s.dayInsufficient,
     });
   }
 
@@ -96,8 +159,10 @@ export function buildDeterministicTravelCapsule(
 
 export function suggestDailyOutfits(
   wardrobe: WardrobeItem[],
-  occasion: string
+  occasion: string,
+  locale: Locale = 'ru'
 ): { options: Array<{ title: string; items: WardrobeItem[] }>; note: string } {
+  const s = CAPSULE_STRINGS[locale];
   const active = wardrobe.filter((w) => !w.mergedIntoItemId);
   const tops = active.filter((w) => w.category === 'top' || w.category === 'knit');
   const bottoms = active.filter((w) => w.category === 'bottom');
@@ -107,7 +172,7 @@ export function suggestDailyOutfits(
   if (active.length < 2) {
     return {
       options: [],
-      note: 'В пассивном гардеробе пока меньше 2 вещей. Пришли 1–2 утренних селфи, и я соберу варианты из твоих реальных вещей.',
+      note: s.outfitNeedMore,
     };
   }
 
@@ -120,12 +185,12 @@ export function suggestDailyOutfits(
     if (bottoms[i % Math.max(1, bottoms.length)]) combo.push(bottoms[i % bottoms.length]!);
     if (shoes[i % Math.max(1, shoes.length)]) combo.push(shoes[i % shoes.length]!);
     if (combo.length > 0) {
-      options.push({ title: `Вариант ${i + 1} (${occasion || 'на день'})`, items: combo });
+      options.push({ title: s.outfitTitle(i + 1, occasion || s.outfitDefaultOccasion), items: combo });
     }
   }
 
   return {
     options,
-    note: 'Подобрано детерминированно (Tier 0, $0) строго из твоего пассивного гардероба.',
+    note: s.outfitNote,
   };
 }

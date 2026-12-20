@@ -82,6 +82,17 @@ describe('Autonomous Discovery Cycle #1: Evals, Tier 0 Capsule & Privacy Receipt
     expect(sent[0]).toContain('/outfit');
     expect(sent[0]).toContain('/capsule');
 
+    // Accept legal consent before first analysis
+    await handleTelegramUpdate({
+      update: { update_id: 100, callback_query: { id: 'cb_legal_777', from: { id: 777 }, data: 'consent:accept' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-16T08:00:30Z',
+    });
+
     // 2. First photo returns explicit Privacy Proof Receipt
     await handleTelegramUpdate({
       update: {

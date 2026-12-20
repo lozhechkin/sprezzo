@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
+  ApiError,
   getTelegramInitData,
   miniAppApi,
+  type LegalBundleResponse,
   type MiniAppCapsule,
   type MiniAppDigest,
+  type MiniAppInvitesResponse,
   type MiniAppItem,
   type MiniAppLook,
   type MiniAppOverlay,
 } from './api.js';
+import { detectInitialLocale, MINIAPP_STRINGS, type Locale } from './i18n.js';
 
 type Tab = 'looks' | 'wardrobe' | 'style' | 'data';
 
@@ -15,16 +19,16 @@ const DEMO_LOOKS: MiniAppLook[] = [
   {
     lookId: 'look_demo01',
     createdAt: new Date().toISOString(),
-    occasion: 'офис, +12',
+    occasion: 'office, +12°C',
     status: 'complete',
     score: 8,
     photoUrls: [],
     review: {
       confidence: 'high',
-      comparison: 'Сильная базовая опорная точка (демо-режим вне Telegram).',
-      whatWorks: 'Чёткая вертикаль тёмно-синего верха и спокойного серого низа держит пропорции.',
-      mainConstraint: { kind: 'taste', text: 'Спокойный комплект без выраженной фактурной подписи.' },
-      actionableProbe: 'Попробовать фактурный трикотаж под пиджак в прохладную погоду.',
+      comparison: 'Strong baseline reference point (preview mode outside Telegram).',
+      whatWorks: 'Clean vertical line of the navy structured jacket and mid-grey flannel trousers holds balanced proportions.',
+      mainConstraint: { kind: 'taste', text: 'Calm pairing without a distinct textural accent.' },
+      actionableProbe: 'Try a textured knit under the jacket in cooler weather.',
     },
   },
 ];
@@ -34,9 +38,9 @@ const DEMO_ITEMS: MiniAppItem[] = [
     itemId: 'itm_demo01',
     code: 'JCKT-001',
     category: 'jacket',
-    title: 'Тёмно-синий структурный пиджак',
-    color: 'тёмно-синий',
-    fabric: 'шерсть',
+    title: 'Navy structured wool blazer',
+    color: 'navy',
+    fabric: 'wool',
     confirmedByUser: false,
     wearCount: 3,
   },
@@ -44,60 +48,100 @@ const DEMO_ITEMS: MiniAppItem[] = [
     itemId: 'itm_demo02',
     code: 'PANT-001',
     category: 'bottom',
-    title: 'Прямые серые фланелевые брюки',
-    color: 'серый',
-    fabric: 'фланель',
+    title: 'Straight grey flannel trousers',
+    color: 'grey',
+    fabric: 'flannel',
     confirmedByUser: true,
     wearCount: 5,
   },
 ];
 
 export function App() {
+  const [locale, setLocale] = useState<Locale>(() => detectInitialLocale());
+  const t = MINIAPP_STRINGS[locale];
+
   const [tab, setTab] = useState<Tab>('looks');
   const [looks, setLooks] = useState<MiniAppLook[]>([]);
   const [items, setItems] = useState<MiniAppItem[]>([]);
   const [overlay, setOverlay] = useState<MiniAppOverlay | null>(null);
   const [digest, setDigest] = useState<MiniAppDigest | null>(null);
   const [capsule, setCapsule] = useState<MiniAppCapsule | null>(null);
+  const [invites, setInvites] = useState<MiniAppInvitesResponse | null>(null);
+  const [legalBundle, setLegalBundle] = useState<LegalBundleResponse | null>(null);
+  const [showLegal, setShowLegal] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(true);
+  const [isBanned, setIsBanned] = useState(false);
+
   const [capsuleDays, setCapsuleDays] = useState(3);
-  const [capsuleOccasion, setCapsuleOccasion] = useState('командировка');
+  const [capsuleOccasion, setCapsuleOccasion] = useState(t.defaultCapsuleOccasion);
   const [styleInput, setStyleInput] = useState('');
   const [feedbackInput, setFeedbackInput] = useState('');
   const [mergeSource, setMergeSource] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [demoMode, setDemoMode] = useState(false);
 
+  async function loadLegal(targetLocale: Locale) {
+    if (demoMode) return;
+    try {
+      const bundle = await miniAppApi.getLegal(targetLocale);
+      setLegalBundle(bundle);
+    } catch {
+      // ignore offline preview
+    }
+  }
+
   async function loadAll() {
     if (!getTelegramInitData()) {
       setDemoMode(true);
       setLooks(DEMO_LOOKS);
       setItems(DEMO_ITEMS);
+      setLegalAccepted(true);
+      setInvites({
+        quota: 3,
+        remainingQuota: 2,
+        referredCount: 1,
+        invites: [{ code: 'SPZ-DEMO2026', maxUses: 1, usedCount: 0, revokedAt: null, createdAt: new Date().toISOString() }],
+        botUsername: null,
+      });
       setDigest({
         generatedAt: new Date().toISOString(),
         totalActiveItems: DEMO_ITEMS.length,
         confirmedItems: 1,
         looksLast7Days: 1,
         avgScoreLast7Days: 8,
-        topCombos: [{ title: 'Топ-1 образ (офис, +12)', score: 8, source: 'history', detail: DEMO_LOOKS[0]!.review.whatWorks }],
+        topCombos: [{ title: 'Top-1 look (office, +12°C)', score: 8, source: 'history', detail: DEMO_LOOKS[0]!.review.whatWorks }],
         workhorses: [DEMO_ITEMS[1]!],
         underwornGems: [DEMO_ITEMS[0]!],
-        summaryText: 'Демо-дайджест недели.',
+        summaryText: 'Demo weekly digest.',
       });
       return;
     }
     try {
-      const [l, w, s, d] = await Promise.all([
+      const profile = await miniAppApi.getProfile();
+      setLocale(profile.locale);
+      setLegalAccepted(profile.legalAccepted);
+      setCapsuleOccasion(MINIAPP_STRINGS[profile.locale].defaultCapsuleOccasion);
+
+      const [l, w, s, d, inv, leg] = await Promise.all([
         miniAppApi.listLooks(),
         miniAppApi.listWardrobe(),
         miniAppApi.getStyle(),
         miniAppApi.getDigest(),
+        miniAppApi.getInvites(),
+        miniAppApi.getLegal(profile.locale),
       ]);
       setLooks(l.looks);
       setItems(w.items);
       setOverlay(s.overlay);
       setDigest(d);
-    } catch {
-      setStatusMsg('Не удалось загрузить данные. Откройте Mini App из Telegram-бота.');
+      setInvites(inv);
+      setLegalBundle(leg);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403 && err.code === 'user_banned') {
+        setIsBanned(true);
+        return;
+      }
+      setStatusMsg(MINIAPP_STRINGS[locale].loadError);
     }
   }
 
@@ -106,6 +150,56 @@ export function App() {
     window.Telegram?.WebApp?.expand?.();
     void loadAll();
   }, []);
+
+  async function onSwitchLocale(next: Locale) {
+    setLocale(next);
+    setCapsuleOccasion(MINIAPP_STRINGS[next].defaultCapsuleOccasion);
+    if (!demoMode) {
+      try {
+        await miniAppApi.setLocale(next);
+        await loadLegal(next);
+        const d = await miniAppApi.getDigest();
+        setDigest(d);
+      } catch {
+        // non-blocking
+      }
+    }
+  }
+
+  async function onAcceptLegal() {
+    if (!demoMode) {
+      await miniAppApi.acceptConsent();
+    }
+    setLegalAccepted(true);
+    setStatusMsg(t.consentAcceptedMsg);
+  }
+
+  async function onCreateInvite() {
+    if (demoMode) {
+      const code = `SPZ-DEMO${Math.floor(1000 + Math.random() * 9000)}`;
+      setInvites((prev) =>
+        prev
+          ? {
+              ...prev,
+              remainingQuota: Math.max(0, prev.remainingQuota - 1),
+              invites: [{ code, maxUses: 1, usedCount: 0, revokedAt: null, createdAt: new Date().toISOString() }, ...prev.invites],
+            }
+          : prev
+      );
+      setStatusMsg(t.inviteCreatedMsg(code));
+      return;
+    }
+    try {
+      const created = await miniAppApi.createInvite();
+      setStatusMsg(t.inviteCreatedMsg(created.invite.code));
+      const inv = await miniAppApi.getInvites();
+      setInvites(inv);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'invites_frozen') {
+        setStatusMsg(t.inviteFrozenMsg);
+      }
+    }
+  }
 
   async function onBuildCapsule() {
     if (demoMode) {
@@ -116,9 +210,9 @@ export function App() {
         dayPlans: Array.from({ length: capsuleDays }, (_, i) => ({
           day: i + 1,
           items,
-          note: `Демо-капсула (${capsuleOccasion})`,
+          note: `Demo capsule (${capsuleOccasion})`,
         })),
-        gaps: ['В демо-шкафу нет обуви — в живом боте подтянется автоматически.'],
+        gaps: [],
       });
       return;
     }
@@ -147,7 +241,7 @@ export function App() {
     }
     await miniAppApi.mergeItems(mergeSource, targetItemId);
     setMergeSource(null);
-    setStatusMsg('Вещи объединены.');
+    setStatusMsg(t.mergedMsg);
     await loadAll();
   }
 
@@ -171,12 +265,21 @@ export function App() {
         compiledRules: { tone: 'custom', strictness: 'medium', targetAesthetic: text, customRules: [text] },
       });
       setStyleInput('');
+      setStatusMsg(t.styleSavedMsg);
       return;
     }
-    const res = await miniAppApi.updateStyle(text);
-    setOverlay(res.overlay);
-    setStyleInput('');
-    setStatusMsg('Стилевой слой обновлён.');
+    try {
+      const res = await miniAppApi.updateStyle(text);
+      setOverlay(res.overlay);
+      setStyleInput('');
+      setStatusMsg(t.styleSavedMsg);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 429) {
+        setStatusMsg(t.quotaExceededMsg);
+      } else if (err instanceof ApiError && err.code === 'consent_required') {
+        setLegalAccepted(false);
+      }
+    }
   }
 
   async function onResetStyle() {
@@ -186,7 +289,7 @@ export function App() {
     }
     await miniAppApi.resetStyle();
     setOverlay(null);
-    setStatusMsg('Сброшено к базовой «Критике 2.0».');
+    setStatusMsg(t.styleResetMsg);
   }
 
   async function onSubmitFeedback() {
@@ -218,14 +321,31 @@ export function App() {
   }
 
   async function onDeleteAccount() {
-    if (!window.confirm('Удалить все образы, вещи и фотографии безвозвратно?')) return;
+    if (!window.confirm(t.deleteAccountConfirm)) return;
     if (!demoMode) {
       await miniAppApi.deleteAccount();
     }
     setLooks([]);
     setItems([]);
     setOverlay(null);
-    setStatusMsg('Аккаунт и все медиафайлы полностью удалены.');
+    setStatusMsg(t.accountDeletedMsg);
+  }
+
+  if (isBanned) {
+    return (
+      <div className="shell">
+        <header className="topbar">
+          <div>
+            <p className="eyebrow">{t.eyebrow}</p>
+            <h1>Sprezzo</h1>
+          </div>
+        </header>
+        <div className="card">
+          <h2>{t.bannedTitle}</h2>
+          <p>{t.bannedBody}</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -234,25 +354,64 @@ export function App() {
         <div className="brand-lockup">
           <img className="brand-mark" src="/logo-mark.png" alt="Sprezzo" width={36} height={36} />
           <div>
-            <p className="eyebrow">Tailor&apos;s Ledger</p>
+            <p className="eyebrow">{t.eyebrow}</p>
             <h1>Sprezzo</h1>
           </div>
         </div>
-        {demoMode && <span className="pill">Preview</span>}
+        <div className="topbar-right">
+          {demoMode && <span className="pill">{t.previewPill}</span>}
+          <div className="lang-switch" role="group" aria-label="Language">
+            {(['ru', 'en', 'de'] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                className={locale === code ? 'active' : ''}
+                onClick={() => void onSwitchLocale(code)}
+              >
+                {code.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
       </header>
 
-      <nav className="tabs" aria-label="Разделы">
+      {!legalAccepted && (
+        <section className="card consent-card" aria-label={t.consentTitle}>
+          <h2>{t.consentTitle}</h2>
+          <p className="meta">{t.consentBody}</p>
+          <div className="actions">
+            <button className="btn-primary" onClick={() => void onAcceptLegal()}>
+              {t.consentAcceptBtn}
+            </button>
+            <button className="btn-secondary" onClick={() => setShowLegal((v) => !v)}>
+              {showLegal ? t.legalHideBtn : t.legalReadBtn}
+            </button>
+          </div>
+          {showLegal && legalBundle && (
+            <div className="legal-list">
+              {(['eula', 'terms', 'privacy', 'disclaimer'] as const).map((kind) => (
+                <details key={kind} className="legal-item">
+                  <summary>{legalBundle.documents[kind].title}</summary>
+                  <p className="legal-body">{legalBundle.documents[kind].body}</p>
+                </details>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <nav className="tabs" aria-label={t.navAria}>
         <button className={tab === 'looks' ? 'active' : ''} onClick={() => setTab('looks')}>
-          Образы ({looks.length})
+          {t.tabLooks(looks.length)}
         </button>
         <button className={tab === 'wardrobe' ? 'active' : ''} onClick={() => setTab('wardrobe')}>
-          Гардероб ({items.length})
+          {t.tabWardrobe(items.length)}
         </button>
         <button className={tab === 'style' ? 'active' : ''} onClick={() => setTab('style')}>
-          Стиль
+          {t.tabStyle}
         </button>
         <button className={tab === 'data' ? 'active' : ''} onClick={() => setTab('data')}>
-          Данные
+          {t.tabData}
         </button>
       </nav>
 
@@ -262,8 +421,8 @@ export function App() {
         <section className="stack">
           {looks.length === 0 ? (
             <div className="card">
-              <h2>Пока нет образов</h2>
-              <p>Пришли утреннее селфи в Telegram-бот — здесь автоматически появятся разбор и вещи.</p>
+              <h2>{t.looksEmptyTitle}</h2>
+              <p>{t.looksEmptyBody}</p>
             </div>
           ) : (
             looks.map((look) => (
@@ -274,14 +433,14 @@ export function App() {
                   </span>
                   <span className="score">{look.status === 'complete' ? `${look.score}/10` : look.status}</span>
                 </div>
-                {look.photoUrls[0] && <img className="look-img" src={look.photoUrls[0]} alt="Образ" loading="lazy" />}
+                {look.photoUrls[0] && <img className="look-img" src={look.photoUrls[0]} alt={t.lookAlt} loading="lazy" />}
                 <p className="comparison">{look.review.comparison}</p>
                 <dl className="verdict">
-                  <dt>Что работает</dt>
+                  <dt>{t.whatWorks}</dt>
                   <dd>{look.review.whatWorks}</dd>
-                  <dt>Ограничение ({look.review.mainConstraint.kind})</dt>
+                  <dt>{t.constraint(look.review.mainConstraint.kind)}</dt>
                   <dd>{look.review.mainConstraint.text}</dd>
-                  <dt>Проба</dt>
+                  <dt>{t.probe}</dt>
                   <dd>{look.review.actionableProbe}</dd>
                 </dl>
               </article>
@@ -295,15 +454,12 @@ export function App() {
           {digest && (
             <div className="card">
               <div className="card-head">
-                <span className="code">Дайджест · 7 дней · $0</span>
-                <span className="meta">
-                  Образов: {digest.looksLast7Days}
-                  {digest.avgScoreLast7Days !== null ? ` · ср. ${digest.avgScoreLast7Days}/10` : ''}
-                </span>
+                <span className="code">{t.digestBadge}</span>
+                <span className="meta">{t.digestLooks(digest.looksLast7Days, digest.avgScoreLast7Days)}</span>
               </div>
               {digest.underwornGems.length > 0 && (
                 <p className="meta">
-                  Залежались в шкафу: {digest.underwornGems.map((g) => `${g.code} ${g.title}`).join(', ')}
+                  {t.underwornLabel} {digest.underwornGems.map((g) => `${g.code} ${g.title}`).join(', ')}
                 </p>
               )}
               <div className="actions">
@@ -314,77 +470,80 @@ export function App() {
                   max={14}
                   value={capsuleDays}
                   onChange={(e) => setCapsuleDays(Number(e.target.value) || 3)}
-                  aria-label="Дней в поездке"
+                  aria-label={t.capsuleDaysAria}
                 />
                 <input
                   className="input"
                   type="text"
                   value={capsuleOccasion}
                   onChange={(e) => setCapsuleOccasion(e.target.value)}
-                  placeholder="Повод поездки"
-                  aria-label="Повод поездки"
+                  placeholder={t.capsuleOccasionPlaceholder}
+                  aria-label={t.capsuleOccasionAria}
                 />
                 <button className="btn-secondary" onClick={() => void onBuildCapsule()}>
-                  Собрать капсулу ($0)
+                  {t.capsuleBuildBtn}
                 </button>
               </div>
               {capsule && (
                 <div className="overlay-box">
                   <p>
-                    <strong>
-                      Капсула на {capsule.days} дн. ({capsule.occasion}):
-                    </strong>{' '}
-                    {capsule.selectedItems.map((i) => i.title).join(', ') || 'пока мало вещей'}
+                    <strong>{t.capsuleResultTitle(capsule.days, capsule.occasion)}</strong>{' '}
+                    {capsule.selectedItems.map((i) => i.title).join(', ') || t.capsuleFewItems}
                   </p>
-                  {capsule.gaps.length > 0 && <p className="meta">Пробелы: {capsule.gaps.join(' · ')}</p>}
+                  {capsule.gaps.length > 0 && (
+                    <p className="meta">
+                      {t.capsuleGapsLabel} {capsule.gaps.join(' · ')}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
           )}
           {mergeSource && (
             <div className="notice">
-              Выбери целевую вещь для склейки дубля или{' '}
+              {t.mergeBannerPrefix}
               <button className="link-btn" onClick={() => setMergeSource(null)}>
-                отмени
+                {t.mergeCancel}
               </button>
               .
             </div>
           )}
           {items.length === 0 ? (
             <div className="card">
-              <h2>Гардероб соберётся сам</h2>
-              <p>Не нужно фотографировать шкаф — просто присылай образы в чат.</p>
+              <h2>{t.wardrobeEmptyTitle}</h2>
+              <p>{t.wardrobeEmptyBody}</p>
             </div>
           ) : (
             items.map((item) => (
               <article key={item.itemId} className="card">
                 <div className="card-head">
                   <span className="code">{item.code}</span>
-                  <span className="meta">Выходов: {item.wearCount}</span>
+                  <span className="meta">{t.wearCount(item.wearCount)}</span>
                 </div>
                 <h3>{item.title}</h3>
                 <p className="meta">
-                  {[item.color, item.fabric].filter(Boolean).join(' · ')} {item.confirmedByUser ? '· ✓ подтверждено' : '· ждёт 1-tap'}
+                  {[item.color, item.fabric].filter(Boolean).join(' · ')}{' '}
+                  {item.confirmedByUser ? t.confirmedTag : t.pendingTag}
                 </p>
                 <div className="actions">
                   {!item.confirmedByUser && (
                     <button className="btn-primary" onClick={() => void onConfirm(item.itemId)}>
-                      ✓ Подтвердить
+                      {t.confirmBtn}
                     </button>
                   )}
                   {mergeSource ? (
                     mergeSource !== item.itemId && (
                       <button className="btn-secondary" onClick={() => void onMergeTarget(item.itemId)}>
-                        Склеить сюда
+                        {t.mergeHereBtn}
                       </button>
                     )
                   ) : (
                     <button className="btn-secondary" onClick={() => setMergeSource(item.itemId)}>
-                      Склеить дубль
+                      {t.mergeBtn}
                     </button>
                   )}
                   <button className="btn-ghost" onClick={() => void onDeleteItem(item.itemId)}>
-                    Удалить
+                    {t.deleteBtn}
                   </button>
                 </div>
               </article>
@@ -396,36 +555,35 @@ export function App() {
       {tab === 'style' && (
         <section className="stack">
           <div className="card">
-            <h2>Критика 2.0 + твой слой</h2>
-            <p className="meta">
-              По умолчанию — прямой объективный разбор без лести. Можно менять тон и эстетику прямо в Telegram или здесь.
-            </p>
+            <h2>{t.styleTitle}</h2>
+            <p className="meta">{t.styleSubtitle}</p>
             {overlay ? (
               <div className="overlay-box">
                 <p>
-                  <strong>Тон:</strong> {overlay.compiledRules.tone} · <strong>Строгость:</strong> {overlay.compiledRules.strictness}
+                  <strong>{t.toneLabel}</strong> {overlay.compiledRules.tone} · <strong>{t.strictnessLabel}</strong>{' '}
+                  {overlay.compiledRules.strictness}
                 </p>
                 {overlay.compiledRules.targetAesthetic && (
                   <p>
-                    <strong>Ориентир:</strong> {overlay.compiledRules.targetAesthetic}
+                    <strong>{t.aestheticLabel}</strong> {overlay.compiledRules.targetAesthetic}
                   </p>
                 )}
                 <button className="btn-ghost" onClick={() => void onResetStyle()}>
-                  Сбросить к базовой «Критике 2.0»
+                  {t.resetStyleBtn}
                 </button>
               </div>
             ) : (
-              <p className="meta">Активен базовый протокол «Критика 2.0».</p>
+              <p className="meta">{t.defaultStyleNote}</p>
             )}
             <textarea
               className="input"
               rows={3}
-              placeholder="Например: смягчи тон, ориентир — sprezzatura / эстетика 90-х"
+              placeholder={t.stylePlaceholder}
               value={styleInput}
               onChange={(e) => setStyleInput(e.target.value)}
             />
             <button className="btn-primary" onClick={() => void onSaveStyle()}>
-              Сохранить слой стиля
+              {t.saveStyleBtn}
             </button>
           </div>
         </section>
@@ -433,32 +591,89 @@ export function App() {
 
       {tab === 'data' && (
         <section className="stack">
+          {invites && (
+            <div className="card">
+              <h2>{t.invitesTitle}</h2>
+              <p className="meta">{t.invitesStats(invites.remainingQuota, invites.quota, invites.referredCount)}</p>
+              {invites.invites.length === 0 ? (
+                <p className="meta">{t.noInvitesYet}</p>
+              ) : (
+                <ul className="invite-list">
+                  {invites.invites.map((inv) => (
+                    <li key={inv.code} className="invite-row">
+                      <span className="code">{inv.code}</span>
+                      <span className="meta">
+                        {inv.usedCount}/{inv.maxUses}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {invites.remainingQuota > 0 && (
+                <div className="actions">
+                  <button className="btn-secondary" onClick={() => void onCreateInvite()}>
+                    {t.createInviteBtn}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="card">
-            <h2>Написать продуктовому агенту</h2>
+            <h2>{locale === 'en' ? 'Message the Product Agent' : locale === 'de' ? 'Feedback an den Product Agent' : 'Написать продуктовому агенту'}</h2>
             <p className="meta">
-              Идея, баг или ошибка разбора? Сообщение уйдёт анонимно напрямую PO-агенту Sprezzo (без привязки к твоим фото и контактам, $0).
+              {locale === 'en'
+                ? 'Bug, idea, or critique issue? Sent anonymously to the Sprezzo PO agent (no photos or contacts attached, $0).'
+                : locale === 'de'
+                  ? 'Bug, Idee oder Kritik-Fehler? Wird anonym an den Sprezzo Product Agent gesendet (ohne Fotos oder Kontakte, $0).'
+                  : 'Идея, баг или ошибка разбора? Сообщение уйдёт анонимно напрямую PO-агенту Sprezzo (без привязки к твоим фото и контактам, $0).'}
             </p>
             <textarea
               className="input"
               rows={3}
-              placeholder="Например: не узнал мою куртку или не хватает кнопки..."
+              placeholder={
+                locale === 'en'
+                  ? 'e.g. missed my jacket or would love a button for...'
+                  : locale === 'de'
+                    ? 'z.B. Jacke nicht erkannt oder Wunsch nach...'
+                    : 'Например: не узнал мою куртку или не хватает кнопки...'
+              }
               value={feedbackInput}
               onChange={(e) => setFeedbackInput(e.target.value)}
             />
             <button className="btn-primary" onClick={() => void onSubmitFeedback()}>
-              Отправить отзыв
+              {locale === 'en' ? 'Send feedback' : locale === 'de' ? 'Feedback senden' : 'Отправить отзыв'}
             </button>
           </div>
 
           <div className="card">
-            <h2>Приватность и контроль</h2>
-            <p>EXIF и GPS удаляются до сохранения. Распознавания лиц и обучения моделей на твоих фото нет.</p>
+            <h2>{t.legalTitle}</h2>
+            <div className="actions">
+              <button className="btn-secondary" onClick={() => setShowLegal((v) => !v)}>
+                {showLegal ? t.legalHideBtn : t.legalReadBtn}
+              </button>
+            </div>
+            {showLegal && legalBundle && (
+              <div className="legal-list">
+                {(['eula', 'terms', 'privacy', 'disclaimer'] as const).map((kind) => (
+                  <details key={kind} className="legal-item">
+                    <summary>{legalBundle.documents[kind].title}</summary>
+                    <p className="legal-body">{legalBundle.documents[kind].body}</p>
+                  </details>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <h2>{t.privacyTitle}</h2>
+            <p>{t.privacyBody}</p>
             <div className="actions">
               <button className="btn-primary" onClick={() => void onExport()}>
-                Скачать JSON-экспорт
+                {t.exportBtn}
               </button>
               <button className="btn-danger" onClick={() => void onDeleteAccount()}>
-                Удалить аккаунт и фото
+                {t.deleteAccountBtn}
               </button>
             </div>
           </div>

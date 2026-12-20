@@ -1,14 +1,23 @@
-import type {
-  CritiqueVerdict,
-  DetectedGarment,
-  GarmentCategory,
-  LookRecord,
-  SqlDatabase,
-  StyleOverlay,
-  StyleOverlayRules,
-  Tenant,
-  UsageLedgerEntry,
-  WardrobeItem,
+import { LEGAL_VERSION } from './legal.js';
+import {
+  normalizeLocale,
+  type AnonymizedUserUsageSummary,
+  type BannedUserRecord,
+  type CritiqueVerdict,
+  type DetectedGarment,
+  type GarmentCategory,
+  type InviteRecord,
+  type Locale,
+  type LookRecord,
+  type ReferralGraphSummary,
+  type SqlDatabase,
+  type StyleOverlay,
+  type StyleOverlayRules,
+  type Tenant,
+  type UsageLedgerEntry,
+  type UserQuotaOverrides,
+  type UserUsageWindow,
+  type WardrobeItem,
 } from './types.js';
 
 const CATEGORY_PREFIX: Record<GarmentCategory, string> = {
@@ -21,6 +30,18 @@ const CATEGORY_PREFIX: Record<GarmentCategory, string> = {
   shoes: 'SHOE',
   accessory: 'ACCS',
 };
+
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateInviteCode(): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let out = 'SPZ-';
+  for (let i = 0; i < bytes.length; i++) {
+    out += INVITE_ALPHABET[bytes[i]! % INVITE_ALPHABET.length];
+  }
+  return out;
+}
 
 export const DEFAULT_OVERLAY_RULES: StyleOverlayRules = {
   tone: 'direct',
@@ -49,33 +70,47 @@ export function buildHourlyPhotoBucket(nowIso: string): { bucketKey: string; exp
 export class TenantScopedRepo {
   constructor(private readonly db: SqlDatabase) {}
 
-  async getOrCreateTenantByHash(tgUserIdHash: string, nowIso = new Date().toISOString()): Promise<{ tenant: Tenant; isNew: boolean }> {
+  async getOrCreateTenantByHash(
+    tgUserIdHash: string,
+    nowIso = new Date().toISOString(),
+    detectedLanguageCode?: string
+  ): Promise<{ tenant: Tenant; isNew: boolean }> {
     const existing = await this.db
-      .prepare('SELECT tenant_id, tg_user_id_hash, plan, monthly_look_limit, monthly_capsule_limit, created_at, deleted_at FROM tenants WHERE tg_user_id_hash = ? AND deleted_at IS NULL')
+      .prepare(
+        `SELECT tenant_id, tg_user_id_hash, plan, monthly_look_limit, monthly_capsule_limit,
+                locale, locale_explicit, invited_by_tenant_id, invite_code_used, invite_quota,
+                legal_version_accepted, legal_accepted_at,
+                daily_request_limit, monthly_request_limit, daily_token_limit, monthly_token_limit,
+                daily_spend_limit_usd, monthly_spend_limit_usd,
+                created_at, deleted_at
+         FROM tenants WHERE tg_user_id_hash = ? AND deleted_at IS NULL`
+      )
       .bind(tgUserIdHash)
       .first<Record<string, unknown>>();
 
     if (existing) {
-      return {
-        isNew: false,
-        tenant: {
-          tenantId: String(existing.tenant_id),
-          tgUserIdHash: String(existing.tg_user_id_hash),
-          plan: String(existing.plan) as Tenant['plan'],
-          monthlyLookLimit: Number(existing.monthly_look_limit),
-          monthlyCapsuleLimit: Number(existing.monthly_capsule_limit),
-          createdAt: String(existing.created_at),
-          deletedAt: existing.deleted_at ? String(existing.deleted_at) : null,
-        },
-      };
+      const tenant = this.mapTenantRow(existing);
+      if (!tenant.localeExplicit && detectedLanguageCode) {
+        const detected = normalizeLocale(detectedLanguageCode, tenant.locale);
+        if (detected !== tenant.locale) {
+          await this.db
+            .prepare('UPDATE tenants SET locale = ? WHERE tenant_id = ?')
+            .bind(detected, tenant.tenantId)
+            .run();
+          tenant.locale = detected;
+        }
+      }
+      return { isNew: false, tenant };
     }
 
     const tenantId = `tnt_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    const initialLocale = normalizeLocale(detectedLanguageCode, 'ru');
     await this.db
       .prepare(
-        'INSERT INTO tenants (tenant_id, tg_user_id_hash, plan, monthly_look_limit, monthly_capsule_limit, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+        `INSERT INTO tenants (tenant_id, tg_user_id_hash, plan, monthly_look_limit, monthly_capsule_limit, locale, locale_explicit, invite_quota, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 0, 3, ?)`
       )
-      .bind(tenantId, tgUserIdHash, 'tester', 40, 3, nowIso)
+      .bind(tenantId, tgUserIdHash, 'tester', 40, 3, initialLocale, nowIso)
       .run();
 
     return {
@@ -86,11 +121,594 @@ export class TenantScopedRepo {
         plan: 'tester',
         monthlyLookLimit: 40,
         monthlyCapsuleLimit: 3,
+        locale: initialLocale,
+        localeExplicit: false,
+        invitedByTenantId: null,
+        inviteCodeUsed: null,
+        inviteQuota: 3,
+        legalVersionAccepted: null,
+        legalAcceptedAt: null,
+        quotaOverrides: {
+          dailyRequestLimit: null,
+          monthlyRequestLimit: null,
+          dailyTokenLimit: null,
+          monthlyTokenLimit: null,
+          dailySpendLimitUsd: null,
+          monthlySpendLimitUsd: null,
+        },
         createdAt: nowIso,
         deletedAt: null,
       },
     };
   }
+
+  async setTenantLocale(tenantId: string, locale: Locale, explicit = true): Promise<Locale> {
+    const normalized = normalizeLocale(locale, 'ru');
+    await this.db
+      .prepare('UPDATE tenants SET locale = ?, locale_explicit = ? WHERE tenant_id = ?')
+      .bind(normalized, explicit ? 1 : 0, tenantId)
+      .run();
+    return normalized;
+  }
+
+  async acceptLegalConsent(
+    tenantId: string,
+    version: string = LEGAL_VERSION,
+    nowIso = new Date().toISOString()
+  ): Promise<{ version: string; acceptedAt: string }> {
+    await this.db
+      .prepare('UPDATE tenants SET legal_version_accepted = ?, legal_accepted_at = ? WHERE tenant_id = ?')
+      .bind(version, nowIso, tenantId)
+      .run();
+    return { version, acceptedAt: nowIso };
+  }
+
+  hasAcceptedLegal(tenant: Tenant, requiredVersion: string = LEGAL_VERSION): boolean {
+    return tenant.legalVersionAccepted === requiredVersion && Boolean(tenant.legalAcceptedAt);
+  }
+
+  // ==================== Referral Invites & Invitation Graph ====================
+
+  async createUserInvite(params: {
+    issuerTenantId: string;
+    issuerTenantHash: string;
+    maxUses?: number;
+    note?: string;
+    expiresAt?: string | null;
+    nowIso?: string;
+  }): Promise<{ ok: true; invite: InviteRecord; remainingQuota: number } | { ok: false; reason: 'quota_exhausted' | 'tenant_not_found' }> {
+    const nowIso = params.nowIso ?? new Date().toISOString();
+    const tenantRow = await this.db
+      .prepare('SELECT invite_quota FROM tenants WHERE tenant_id = ? AND deleted_at IS NULL')
+      .bind(params.issuerTenantId)
+      .first<Record<string, unknown>>();
+    if (!tenantRow) return { ok: false, reason: 'tenant_not_found' };
+
+    const quota = Math.max(0, Number(tenantRow.invite_quota ?? 3));
+    const issuedRow = await this.db
+      .prepare('SELECT COUNT(*) as cnt FROM invites WHERE issuer_tenant_id = ? AND revoked_at IS NULL')
+      .bind(params.issuerTenantId)
+      .first<Record<string, unknown>>();
+    const issuedCount = Number(issuedRow?.cnt ?? 0);
+    if (issuedCount >= quota) {
+      return { ok: false, reason: 'quota_exhausted' };
+    }
+
+    const code = generateInviteCode();
+    const maxUses = Math.max(1, Math.min(5, Math.floor(params.maxUses ?? 1)));
+    const note = (params.note ?? '').trim().slice(0, 120);
+    await this.db
+      .prepare(
+        `INSERT INTO invites (code, issuer_tenant_id, issuer_tenant_hash, max_uses, used_count, expires_at, note, created_at)
+         VALUES (?, ?, ?, ?, 0, ?, ?, ?)`
+      )
+      .bind(code, params.issuerTenantId, params.issuerTenantHash, maxUses, params.expiresAt ?? null, note, nowIso)
+      .run();
+
+    return {
+      ok: true,
+      invite: {
+        code,
+        issuerTenantId: params.issuerTenantId,
+        issuerTenantHash: params.issuerTenantHash,
+        maxUses,
+        usedCount: 0,
+        revokedAt: null,
+        expiresAt: params.expiresAt ?? null,
+        note,
+        createdAt: nowIso,
+      },
+      remainingQuota: Math.max(0, quota - issuedCount - 1),
+    };
+  }
+
+  async createAdminInvite(params: {
+    maxUses?: number;
+    note?: string;
+    expiresAt?: string | null;
+    customCode?: string;
+    nowIso?: string;
+  }): Promise<InviteRecord> {
+    const nowIso = params.nowIso ?? new Date().toISOString();
+    const code = params.customCode
+      ? params.customCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24)
+      : generateInviteCode();
+    const maxUses = Math.max(1, Math.min(1000, Math.floor(params.maxUses ?? 10)));
+    const note = (params.note ?? 'admin_seed').trim().slice(0, 120);
+
+    await this.db
+      .prepare(
+        `INSERT INTO invites (code, issuer_tenant_id, issuer_tenant_hash, max_uses, used_count, expires_at, note, created_at)
+         VALUES (?, NULL, 'admin:root', ?, 0, ?, ?, ?)`
+      )
+      .bind(code, maxUses, params.expiresAt ?? null, note, nowIso)
+      .run();
+
+    return {
+      code,
+      issuerTenantId: null,
+      issuerTenantHash: 'admin:root',
+      maxUses,
+      usedCount: 0,
+      revokedAt: null,
+      expiresAt: params.expiresAt ?? null,
+      note,
+      createdAt: nowIso,
+    };
+  }
+
+  async listUserInvites(tenantId: string, tenantHash: string): Promise<{
+    quota: number;
+    remainingQuota: number;
+    referredCount: number;
+    invites: InviteRecord[];
+  }> {
+    const tenantRow = await this.db
+      .prepare('SELECT invite_quota FROM tenants WHERE tenant_id = ?')
+      .bind(tenantId)
+      .first<Record<string, unknown>>();
+    const quota = Math.max(0, Number(tenantRow?.invite_quota ?? 3));
+
+    const inviteRows = await this.db
+      .prepare('SELECT * FROM invites WHERE issuer_tenant_id = ? ORDER BY created_at DESC LIMIT 50')
+      .bind(tenantId)
+      .all<Record<string, unknown>>();
+    const invites = inviteRows.results.map((r) => this.mapInviteRow(r));
+    const activeIssued = invites.filter((i) => !i.revokedAt).length;
+
+    const refRow = await this.db
+      .prepare('SELECT COUNT(*) as cnt FROM referral_edges WHERE parent_tenant_hash = ?')
+      .bind(tenantHash)
+      .first<Record<string, unknown>>();
+
+    return {
+      quota,
+      remainingQuota: Math.max(0, quota - activeIssued),
+      referredCount: Number(refRow?.cnt ?? 0),
+      invites,
+    };
+  }
+
+  async redeemInvite(params: {
+    code: string;
+    childTenantId: string;
+    childTenantHash: string;
+    nowIso?: string;
+  }): Promise<
+    | { ok: true; inviteCode: string; parentTenantHash: string }
+    | { ok: false; reason: 'invalid' | 'revoked' | 'expired' | 'exhausted' | 'self_referral' | 'already_redeemed' }
+  > {
+    const nowIso = params.nowIso ?? new Date().toISOString();
+    const normalizedCode = params.code.trim().toUpperCase();
+    if (!normalizedCode) return { ok: false, reason: 'invalid' };
+
+    const childRow = await this.db
+      .prepare('SELECT invite_code_used FROM tenants WHERE tenant_id = ? AND deleted_at IS NULL')
+      .bind(params.childTenantId)
+      .first<Record<string, unknown>>();
+    if (childRow?.invite_code_used) {
+      return { ok: false, reason: 'already_redeemed' };
+    }
+
+    const existingEdge = await this.db
+      .prepare('SELECT edge_id FROM referral_edges WHERE child_tenant_hash = ?')
+      .bind(params.childTenantHash)
+      .first<Record<string, unknown>>();
+    if (existingEdge) {
+      return { ok: false, reason: 'already_redeemed' };
+    }
+
+    const invRow = await this.db
+      .prepare('SELECT * FROM invites WHERE code = ?')
+      .bind(normalizedCode)
+      .first<Record<string, unknown>>();
+    if (!invRow) return { ok: false, reason: 'invalid' };
+
+    const invite = this.mapInviteRow(invRow);
+    if (invite.revokedAt) return { ok: false, reason: 'revoked' };
+    if (invite.expiresAt && Date.parse(invite.expiresAt) < Date.parse(nowIso)) {
+      return { ok: false, reason: 'expired' };
+    }
+    if (invite.usedCount >= invite.maxUses) return { ok: false, reason: 'exhausted' };
+    if (invite.issuerTenantHash === params.childTenantHash) {
+      return { ok: false, reason: 'self_referral' };
+    }
+
+    await this.db
+      .prepare('UPDATE invites SET used_count = used_count + 1 WHERE code = ? AND used_count < max_uses')
+      .bind(invite.code)
+      .run();
+
+    await this.db
+      .prepare('UPDATE tenants SET invited_by_tenant_id = ?, invite_code_used = ? WHERE tenant_id = ?')
+      .bind(invite.issuerTenantId, invite.code, params.childTenantId)
+      .run();
+
+    const edgeId = `ref_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
+    await this.db
+      .prepare(
+        `INSERT INTO referral_edges (edge_id, parent_tenant_hash, child_tenant_hash, invite_code, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .bind(edgeId, invite.issuerTenantHash, params.childTenantHash, invite.code, nowIso)
+      .run();
+
+    return { ok: true, inviteCode: invite.code, parentTenantHash: invite.issuerTenantHash };
+  }
+
+  /**
+   * Privacy-preserving referral graph summary for admin pulse & analytics.
+   * Exposes ONLY anonymized hash prefixes, codes, timestamps, and counts.
+   */
+  async getReferralGraphSummary(limitEdges = 100): Promise<ReferralGraphSummary> {
+    const inviteStats = await this.db
+      .prepare(
+        `SELECT COUNT(*) as total,
+                SUM(CASE WHEN revoked_at IS NULL AND used_count < max_uses THEN 1 ELSE 0 END) as active
+         FROM invites`
+      )
+      .first<Record<string, unknown>>();
+
+    const edgeRows = await this.db
+      .prepare(
+        'SELECT parent_tenant_hash, child_tenant_hash, invite_code, created_at FROM referral_edges ORDER BY created_at DESC LIMIT ?'
+      )
+      .bind(limitEdges)
+      .all<Record<string, unknown>>();
+
+    const totalEdgeRow = await this.db
+      .prepare(
+        `SELECT COUNT(*) as total,
+                COUNT(DISTINCT CASE WHEN parent_tenant_hash != 'admin:root' THEN parent_tenant_hash END) as unique_referrers,
+                SUM(CASE WHEN parent_tenant_hash = 'admin:root' THEN 1 ELSE 0 END) as root_seed_redemptions
+         FROM referral_edges`
+      )
+      .first<Record<string, unknown>>();
+
+    const topRows = await this.db
+      .prepare(
+        `SELECT parent_tenant_hash, COUNT(*) as cnt
+         FROM referral_edges
+         WHERE parent_tenant_hash != 'admin:root'
+         GROUP BY parent_tenant_hash
+         ORDER BY cnt DESC
+         LIMIT 20`
+      )
+      .all<Record<string, unknown>>();
+
+    const fmtPrefix = (h: string) => (h === 'admin:root' ? 'admin:root' : h.slice(0, 10));
+
+    return {
+      totalInvites: Number(inviteStats?.total ?? 0),
+      activeInvites: Number(inviteStats?.active ?? 0),
+      totalRedemptions: Number(totalEdgeRow?.total ?? 0),
+      uniqueReferrers: Number(totalEdgeRow?.unique_referrers ?? 0),
+      rootSeedRedemptions: Number(totalEdgeRow?.root_seed_redemptions ?? 0),
+      topReferrers: topRows.results.map((r) => ({
+        tenantHashPrefix: fmtPrefix(String(r.parent_tenant_hash)),
+        invitedCount: Number(r.cnt ?? 0),
+      })),
+      recentEdges: edgeRows.results.map((r) => ({
+        parentHashPrefix: fmtPrefix(String(r.parent_tenant_hash)),
+        childHashPrefix: fmtPrefix(String(r.child_tenant_hash)),
+        inviteCode: String(r.invite_code),
+        createdAt: String(r.created_at),
+      })),
+    };
+  }
+
+  // ==================== Admin Ban Tool (Survives /delete_me) ====================
+
+  async banUser(params: {
+    tgUserIdHash: string;
+    reason?: string;
+    bannedBy?: string;
+    nowIso?: string;
+  }): Promise<BannedUserRecord> {
+    const nowIso = params.nowIso ?? new Date().toISOString();
+    const reason = (params.reason ?? 'policy_violation').trim().slice(0, 240);
+    const bannedBy = (params.bannedBy ?? 'admin').trim().slice(0, 60);
+    await this.db
+      .prepare(
+        `INSERT INTO banned_users (tg_user_id_hash, reason, banned_by, banned_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(tg_user_id_hash) DO UPDATE SET
+           reason = excluded.reason,
+           banned_by = excluded.banned_by,
+           banned_at = excluded.banned_at`
+      )
+      .bind(params.tgUserIdHash, reason, bannedBy, nowIso)
+      .run();
+
+    return {
+      tenantHashPrefix: params.tgUserIdHash.slice(0, 10),
+      tgUserIdHash: params.tgUserIdHash,
+      reason,
+      bannedBy,
+      bannedAt: nowIso,
+    };
+  }
+
+  async unbanUser(tgUserIdHash: string): Promise<boolean> {
+    const existing = await this.db
+      .prepare('SELECT tg_user_id_hash FROM banned_users WHERE tg_user_id_hash = ?')
+      .bind(tgUserIdHash)
+      .first<Record<string, unknown>>();
+    if (!existing) return false;
+    await this.db.prepare('DELETE FROM banned_users WHERE tg_user_id_hash = ?').bind(tgUserIdHash).run();
+    return true;
+  }
+
+  async isUserBanned(tgUserIdHash: string): Promise<{ banned: boolean; reason: string; bannedAt: string | null }> {
+    const row = await this.db
+      .prepare('SELECT reason, banned_at FROM banned_users WHERE tg_user_id_hash = ?')
+      .bind(tgUserIdHash)
+      .first<Record<string, unknown>>();
+    if (!row) return { banned: false, reason: '', bannedAt: null };
+    return {
+      banned: true,
+      reason: String(row.reason ?? ''),
+      bannedAt: String(row.banned_at ?? ''),
+    };
+  }
+
+  async listBannedUsers(limit = 100): Promise<BannedUserRecord[]> {
+    const rows = await this.db
+      .prepare('SELECT tg_user_id_hash, reason, banned_by, banned_at FROM banned_users ORDER BY banned_at DESC LIMIT ?')
+      .bind(limit)
+      .all<Record<string, unknown>>();
+    return rows.results.map((r) => ({
+      tenantHashPrefix: String(r.tg_user_id_hash).slice(0, 10),
+      tgUserIdHash: String(r.tg_user_id_hash),
+      reason: String(r.reason ?? ''),
+      bannedBy: String(r.banned_by ?? 'admin'),
+      bannedAt: String(r.banned_at ?? ''),
+    }));
+  }
+
+  // ==================== Per-User Hard Quota & Privacy-Preserving Usage Monitoring ====================
+
+  async getUserUsageWindow(tenantHash: string, nowIso = new Date().toISOString()): Promise<UserUsageWindow> {
+    const dayPrefix = nowIso.slice(0, 10);
+    const monthPrefix = nowIso.slice(0, 7);
+
+    const [dayRow, monthRow] = await Promise.all([
+      this.db
+        .prepare(
+          `SELECT COUNT(*) as reqs,
+                  COALESCE(SUM(prompt_tokens + completion_tokens), 0) as tokens,
+                  COALESCE(SUM(real_cash_cost_usd), 0) as spend
+           FROM llm_usage_ledger
+           WHERE tenant_hash = ? AND created_at LIKE ?`
+        )
+        .bind(tenantHash, `${dayPrefix}%`)
+        .first<Record<string, unknown>>(),
+      this.db
+        .prepare(
+          `SELECT COUNT(*) as reqs,
+                  COALESCE(SUM(prompt_tokens + completion_tokens), 0) as tokens,
+                  COALESCE(SUM(real_cash_cost_usd), 0) as spend
+           FROM llm_usage_ledger
+           WHERE tenant_hash = ? AND created_at LIKE ?`
+        )
+        .bind(tenantHash, `${monthPrefix}%`)
+        .first<Record<string, unknown>>(),
+    ]);
+
+    return {
+      requestsToday: Number(dayRow?.reqs ?? 0),
+      requestsMonth: Number(monthRow?.reqs ?? 0),
+      tokensToday: Number(dayRow?.tokens ?? 0),
+      tokensMonth: Number(monthRow?.tokens ?? 0),
+      spendTodayUsd: Number(Number(dayRow?.spend ?? 0).toFixed(6)),
+      spendMonthUsd: Number(Number(monthRow?.spend ?? 0).toFixed(6)),
+    };
+  }
+
+  async getTenantQuotaOverridesByHash(tgUserIdHash: string): Promise<UserQuotaOverrides> {
+    const row = await this.db
+      .prepare(
+        `SELECT daily_request_limit, monthly_request_limit, daily_token_limit, monthly_token_limit,
+                daily_spend_limit_usd, monthly_spend_limit_usd
+         FROM tenants WHERE tg_user_id_hash = ? AND deleted_at IS NULL`
+      )
+      .bind(tgUserIdHash)
+      .first<Record<string, unknown>>();
+    if (!row) {
+      return {
+        dailyRequestLimit: null,
+        monthlyRequestLimit: null,
+        dailyTokenLimit: null,
+        monthlyTokenLimit: null,
+        dailySpendLimitUsd: null,
+        monthlySpendLimitUsd: null,
+      };
+    }
+    return {
+      dailyRequestLimit: row.daily_request_limit == null ? null : Number(row.daily_request_limit),
+      monthlyRequestLimit: row.monthly_request_limit == null ? null : Number(row.monthly_request_limit),
+      dailyTokenLimit: row.daily_token_limit == null ? null : Number(row.daily_token_limit),
+      monthlyTokenLimit: row.monthly_token_limit == null ? null : Number(row.monthly_token_limit),
+      dailySpendLimitUsd: row.daily_spend_limit_usd == null ? null : Number(row.daily_spend_limit_usd),
+      monthlySpendLimitUsd: row.monthly_spend_limit_usd == null ? null : Number(row.monthly_spend_limit_usd),
+    };
+  }
+
+  async updateTenantLimitsByHash(tgUserIdHash: string, overrides: Partial<UserQuotaOverrides>): Promise<boolean> {
+    const existing = await this.db
+      .prepare('SELECT tenant_id FROM tenants WHERE tg_user_id_hash = ? AND deleted_at IS NULL')
+      .bind(tgUserIdHash)
+      .first<Record<string, unknown>>();
+    if (!existing) return false;
+
+    const current = await this.getTenantQuotaOverridesByHash(tgUserIdHash);
+    const merged: UserQuotaOverrides = {
+      dailyRequestLimit: overrides.dailyRequestLimit !== undefined ? overrides.dailyRequestLimit : current.dailyRequestLimit,
+      monthlyRequestLimit:
+        overrides.monthlyRequestLimit !== undefined ? overrides.monthlyRequestLimit : current.monthlyRequestLimit,
+      dailyTokenLimit: overrides.dailyTokenLimit !== undefined ? overrides.dailyTokenLimit : current.dailyTokenLimit,
+      monthlyTokenLimit:
+        overrides.monthlyTokenLimit !== undefined ? overrides.monthlyTokenLimit : current.monthlyTokenLimit,
+      dailySpendLimitUsd:
+        overrides.dailySpendLimitUsd !== undefined ? overrides.dailySpendLimitUsd : current.dailySpendLimitUsd,
+      monthlySpendLimitUsd:
+        overrides.monthlySpendLimitUsd !== undefined ? overrides.monthlySpendLimitUsd : current.monthlySpendLimitUsd,
+    };
+
+    await this.db
+      .prepare(
+        `UPDATE tenants SET
+           daily_request_limit = ?,
+           monthly_request_limit = ?,
+           daily_token_limit = ?,
+           monthly_token_limit = ?,
+           daily_spend_limit_usd = ?,
+           monthly_spend_limit_usd = ?
+         WHERE tg_user_id_hash = ?`
+      )
+      .bind(
+        merged.dailyRequestLimit,
+        merged.monthlyRequestLimit,
+        merged.dailyTokenLimit,
+        merged.monthlyTokenLimit,
+        merged.dailySpendLimitUsd,
+        merged.monthlySpendLimitUsd,
+        tgUserIdHash
+      )
+      .run();
+    return true;
+  }
+
+  /**
+   * Privacy-preserving admin usage monitoring:
+   * Strictly returns counts and token/USD aggregates ONLY.
+   * Never reads look_photos, wardrobe_items, style_overlays, or looks.review_json/occasion.
+   */
+  async getAnonymizedUsageMonitoring(
+    nowIso = new Date().toISOString(),
+    limit = 100
+  ): Promise<{
+    totals: {
+      totalTenants: number;
+      bannedUsers: number;
+      requestsToday: number;
+      requestsMonth: number;
+      tokensToday: number;
+      tokensMonth: number;
+      spendTodayUsd: number;
+      spendMonthUsd: number;
+    };
+    users: AnonymizedUserUsageSummary[];
+  }> {
+    const dayPrefix = nowIso.slice(0, 10);
+    const monthPrefix = nowIso.slice(0, 7);
+
+    const [tenantRows, bannedRows, dayTotals, monthTotals] = await Promise.all([
+      this.db
+        .prepare(
+          `SELECT t.tenant_id, t.tg_user_id_hash, t.locale, t.plan, t.legal_version_accepted, t.created_at,
+                  (SELECT COUNT(*) FROM looks l WHERE l.tenant_id = t.tenant_id) as looks_count,
+                  (SELECT COUNT(*) FROM referral_edges re WHERE re.parent_tenant_hash = t.tg_user_id_hash) as invited_count,
+                  (SELECT COUNT(*) FROM llm_usage_ledger u WHERE u.tenant_hash = t.tg_user_id_hash AND u.created_at LIKE ?) as reqs_today,
+                  (SELECT COUNT(*) FROM llm_usage_ledger u WHERE u.tenant_hash = t.tg_user_id_hash AND u.created_at LIKE ?) as reqs_month,
+                  (SELECT COALESCE(SUM(u.prompt_tokens + u.completion_tokens), 0) FROM llm_usage_ledger u WHERE u.tenant_hash = t.tg_user_id_hash AND u.created_at LIKE ?) as tokens_today,
+                  (SELECT COALESCE(SUM(u.prompt_tokens + u.completion_tokens), 0) FROM llm_usage_ledger u WHERE u.tenant_hash = t.tg_user_id_hash AND u.created_at LIKE ?) as tokens_month,
+                  (SELECT COALESCE(SUM(u.real_cash_cost_usd), 0) FROM llm_usage_ledger u WHERE u.tenant_hash = t.tg_user_id_hash AND u.created_at LIKE ?) as spend_today,
+                  (SELECT COALESCE(SUM(u.real_cash_cost_usd), 0) FROM llm_usage_ledger u WHERE u.tenant_hash = t.tg_user_id_hash AND u.created_at LIKE ?) as spend_month,
+                  EXISTS(SELECT 1 FROM banned_users b WHERE b.tg_user_id_hash = t.tg_user_id_hash) as is_banned
+           FROM tenants t
+           WHERE t.deleted_at IS NULL
+           ORDER BY spend_month DESC, t.created_at DESC
+           LIMIT ?`
+        )
+        .bind(
+          `${dayPrefix}%`,
+          `${monthPrefix}%`,
+          `${dayPrefix}%`,
+          `${monthPrefix}%`,
+          `${dayPrefix}%`,
+          `${monthPrefix}%`,
+          limit
+        )
+        .all<Record<string, unknown>>(),
+      this.db.prepare('SELECT COUNT(*) as cnt FROM banned_users').first<Record<string, unknown>>(),
+      this.db
+        .prepare(
+          `SELECT COUNT(*) as reqs, COALESCE(SUM(prompt_tokens + completion_tokens), 0) as tokens, COALESCE(SUM(real_cash_cost_usd), 0) as spend
+           FROM llm_usage_ledger WHERE created_at LIKE ?`
+        )
+        .bind(`${dayPrefix}%`)
+        .first<Record<string, unknown>>(),
+      this.db
+        .prepare(
+          `SELECT COUNT(*) as reqs, COALESCE(SUM(prompt_tokens + completion_tokens), 0) as tokens, COALESCE(SUM(real_cash_cost_usd), 0) as spend
+           FROM llm_usage_ledger WHERE created_at LIKE ?`
+        )
+        .bind(`${monthPrefix}%`)
+        .first<Record<string, unknown>>(),
+    ]);
+
+    const totalTenantsRow = await this.db
+      .prepare('SELECT COUNT(*) as cnt FROM tenants WHERE deleted_at IS NULL')
+      .first<Record<string, unknown>>();
+
+    const users: AnonymizedUserUsageSummary[] = tenantRows.results.map((r) => {
+      const hash = String(r.tg_user_id_hash);
+      return {
+        tenantHashPrefix: hash.slice(0, 10),
+        tenantHash: hash,
+        locale: normalizeLocale(String(r.locale ?? 'ru'), 'ru'),
+        plan: String(r.plan ?? 'tester'),
+        legalAccepted: Boolean(r.legal_version_accepted),
+        isBanned: Boolean(r.is_banned),
+        looksCount: Number(r.looks_count ?? 0),
+        invitedCount: Number(r.invited_count ?? 0),
+        requestsToday: Number(r.reqs_today ?? 0),
+        requestsMonth: Number(r.reqs_month ?? 0),
+        tokensToday: Number(r.tokens_today ?? 0),
+        tokensMonth: Number(r.tokens_month ?? 0),
+        spendTodayUsd: Number(Number(r.spend_today ?? 0).toFixed(6)),
+        spendMonthUsd: Number(Number(r.spend_month ?? 0).toFixed(6)),
+        createdAt: String(r.created_at ?? ''),
+      };
+    });
+
+    return {
+      totals: {
+        totalTenants: Number(totalTenantsRow?.cnt ?? 0),
+        bannedUsers: Number(bannedRows?.cnt ?? 0),
+        requestsToday: Number(dayTotals?.reqs ?? 0),
+        requestsMonth: Number(monthTotals?.reqs ?? 0),
+        tokensToday: Number(dayTotals?.tokens ?? 0),
+        tokensMonth: Number(monthTotals?.tokens ?? 0),
+        spendTodayUsd: Number(Number(dayTotals?.spend ?? 0).toFixed(6)),
+        spendMonthUsd: Number(Number(monthTotals?.spend ?? 0).toFixed(6)),
+      },
+      users,
+    };
+  }
+
+  // ==================== Style Overlays, Looks, Wardrobe, Rate Limits ====================
 
   async getStyleOverlay(tenantId: string): Promise<StyleOverlay | null> {
     const row = await this.db
@@ -450,13 +1068,17 @@ export class TenantScopedRepo {
     };
   }
 
-  async hardDeleteTenant(tenantId: string): Promise<{ deletedR2Keys: string[] }> {
+  async hardDeleteTenant(tenantId: string, nowIso = new Date().toISOString()): Promise<{ deletedR2Keys: string[] }> {
     const photos = await this.db
       .prepare('SELECT r2_key FROM look_photos WHERE tenant_id = ?')
       .bind(tenantId)
       .all<Record<string, unknown>>();
     const keys = Array.from(new Set(photos.results.map((r) => String(r.r2_key))));
 
+    await this.db
+      .prepare('UPDATE invites SET revoked_at = COALESCE(revoked_at, ?), issuer_tenant_id = NULL WHERE issuer_tenant_id = ?')
+      .bind(nowIso, tenantId)
+      .run();
     await this.db.prepare('DELETE FROM look_items WHERE tenant_id = ?').bind(tenantId).run();
     await this.db.prepare('DELETE FROM look_photos WHERE tenant_id = ?').bind(tenantId).run();
     await this.db.prepare('DELETE FROM looks WHERE tenant_id = ?').bind(tenantId).run();
@@ -708,6 +1330,47 @@ export class TenantScopedRepo {
       overlayAdoptionPct: pct(overlayUsers.size, startedUsers),
       firstItemConfirmPct: pct(confirmUsers.size, usersWithFirstFeedback),
       feedbackSubmittedCount,
+    };
+  }
+
+  private mapTenantRow(row: Record<string, unknown>): Tenant {
+    return {
+      tenantId: String(row.tenant_id),
+      tgUserIdHash: String(row.tg_user_id_hash),
+      plan: String(row.plan) as Tenant['plan'],
+      monthlyLookLimit: Number(row.monthly_look_limit),
+      monthlyCapsuleLimit: Number(row.monthly_capsule_limit),
+      locale: normalizeLocale(row.locale ? String(row.locale) : 'ru', 'ru'),
+      localeExplicit: Boolean(row.locale_explicit),
+      invitedByTenantId: row.invited_by_tenant_id ? String(row.invited_by_tenant_id) : null,
+      inviteCodeUsed: row.invite_code_used ? String(row.invite_code_used) : null,
+      inviteQuota: Number(row.invite_quota ?? 3),
+      legalVersionAccepted: row.legal_version_accepted ? String(row.legal_version_accepted) : null,
+      legalAcceptedAt: row.legal_accepted_at ? String(row.legal_accepted_at) : null,
+      quotaOverrides: {
+        dailyRequestLimit: row.daily_request_limit == null ? null : Number(row.daily_request_limit),
+        monthlyRequestLimit: row.monthly_request_limit == null ? null : Number(row.monthly_request_limit),
+        dailyTokenLimit: row.daily_token_limit == null ? null : Number(row.daily_token_limit),
+        monthlyTokenLimit: row.monthly_token_limit == null ? null : Number(row.monthly_token_limit),
+        dailySpendLimitUsd: row.daily_spend_limit_usd == null ? null : Number(row.daily_spend_limit_usd),
+        monthlySpendLimitUsd: row.monthly_spend_limit_usd == null ? null : Number(row.monthly_spend_limit_usd),
+      },
+      createdAt: String(row.created_at),
+      deletedAt: row.deleted_at ? String(row.deleted_at) : null,
+    };
+  }
+
+  private mapInviteRow(row: Record<string, unknown>): InviteRecord {
+    return {
+      code: String(row.code),
+      issuerTenantId: row.issuer_tenant_id ? String(row.issuer_tenant_id) : null,
+      issuerTenantHash: String(row.issuer_tenant_hash),
+      maxUses: Number(row.max_uses ?? 1),
+      usedCount: Number(row.used_count ?? 0),
+      revokedAt: row.revoked_at ? String(row.revoked_at) : null,
+      expiresAt: row.expires_at ? String(row.expires_at) : null,
+      note: String(row.note ?? ''),
+      createdAt: String(row.created_at),
     };
   }
 

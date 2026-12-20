@@ -28,6 +28,7 @@ function makeEnv(db: ReturnType<typeof createSqliteD1>, media: ReturnType<typeof
     WORKING_MONTHLY_API_CAP_USD: '300',
     MAX_SESSION_COST_USD: '0.05',
     HOURLY_PHOTO_LIMIT: '5',
+    REQUIRE_LEGAL_CONSENT: 'false',
     MINIAPP_URL: 'https://example.workers.dev',
     ...extra,
   };
@@ -56,6 +57,17 @@ describe('Discovery Cycle #4: Hourly Rate Limit, Gemini Provider, Failover, /sty
         return photoMap.get(fileId)!;
       },
     };
+
+    // Accept legal consent before first photo
+    await handleTelegramUpdate({
+      update: { update_id: 900, callback_query: { id: 'cb_legal_901', from: { id: 901 }, data: 'consent:accept' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-18T08:00:00Z',
+    });
 
     // First 5 unique photos within 08:00..08:59 succeed
     for (let i = 1; i <= 5; i++) {
@@ -339,6 +351,16 @@ describe('Discovery Cycle #4: Hourly Rate Limit, Gemini Provider, Failover, /sty
     });
     expect(styleDef.action).toBe('style_shown_default');
     expect(sent[1]).toContain('Критика 2.0');
+
+    // Accept legal consent before updating style via LLM
+    await handleTelegramUpdate({
+      update: { update_id: 25, callback_query: { id: 'cb_legal_505', from: { id: 505 }, data: 'consent:accept' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
 
     // Update style via free text
     await handleTelegramUpdate({

@@ -1,13 +1,13 @@
-import type { CritiqueVerdict, LookRecord, StyleOverlayRules, WardrobeItem } from '@sprezzo/domain';
+import type { CritiqueVerdict, Locale, LookRecord, StyleOverlayRules, WardrobeItem } from '@sprezzo/domain';
 import { LAYER_0_IMMUTABLE_KERNEL } from './kernel.js';
 
 export const LAYER_1_CRITIQUE_2_0 = [
-  'BASE PROTOCOL: CRITIQUE 2.0 (STRICT LANGUAGE RULE: Follow the "REQUIRED OUTPUT LANGUAGE" directive at the top of the user message for ALL JSON text values — comparison, whatWorks, mainConstraint.text, actionableProbe; default is Russian):',
+  'BASE PROTOCOL: CRITIQUE 2.0 (STRICT LANGUAGE RULE: Follow the "REQUIRED OUTPUT LANGUAGE" directive at the top of the user message for ALL JSON text values — comparison, whatWorks, mainConstraint.text, actionableProbe; supports Russian, English, and German):',
   'Provide a concise, objective, high-signal 4-part outfit critique:',
   '1. status + score (integer 1..10 ONLY when status="complete"; MUST be null for status="insufficient-evidence" or "mixed-variants") + confidence (high|medium|low) + comparison: ONLY compare against past looks explicitly listed in "Recent past looks". If "Recent past looks" is empty or says "(no past looks yet)", NEVER invent or mention any previous looks or past scores — state explicitly that this is the first cold-start baseline.',
   '2. whatWorks: the main strength (proportions, color harmony, texture balance, or silhouette character) in 1-2 sharp sentences.',
   '3. mainConstraint: { kind: "fact"|"hypothesis"|"taste"|"missing-data", text: "..." } — explain concretely WHY one element weakens the outfit, or state clearly if no meaningful constraint is found.',
-  '4. actionableProbe: ONE concrete, low-friction try/swap using items from the user\'s existing wardrobe (reference item codes if available), preserving weather/comfort — or "Подтверждённого улучшения не требуется" (in Russian) / "No verified improvement needed" (in English).',
+  '4. actionableProbe: ONE concrete, low-friction try/swap using items from the user\'s existing wardrobe (reference item codes if available), preserving weather/comfort — or "Подтверждённого улучшения не требуется" (Russian) / "No verified improvement needed" (English) / "Keine bestätigte Verbesserung erforderlich" (German).',
   '',
   'REQUIRED JSON SCHEMA:',
   '{"status":"complete|insufficient-evidence|mixed-variants","score":8,"confidence":"high|medium|low","comparison":"...","whatWorks":"...","mainConstraint":{"kind":"fact|hypothesis|taste|missing-data","text":"..."},"actionableProbe":"...","anchorLookIds":["look_..."]}',
@@ -33,10 +33,12 @@ export function composeCritiqueSystemPrompt(overlay: StyleOverlayRules | null): 
   return parts.join('\n');
 }
 
-export function detectCritiqueLanguage(occasion: string): 'ru' | 'en' {
+export function detectCritiqueLanguage(occasion: string, preferredLocale?: Locale): Locale {
+  if (preferredLocale) return preferredLocale;
   const trimmed = occasion.trim();
   if (!trimmed) return 'ru';
   if (/[А-Яа-яЁё]/.test(trimmed)) return 'ru';
+  if (/[ÄÖÜäöüß]|\b(büro|treffen|reise|regen|kalt|abendessen|spaziergang)\b/i.test(trimmed)) return 'de';
   if (/[A-Za-z]/.test(trimmed)) return 'en';
   return 'ru';
 }
@@ -45,12 +47,15 @@ export function buildCritiqueUserContext(params: {
   occasion: string;
   wardrobe: WardrobeItem[];
   recentLooks: LookRecord[];
+  locale?: Locale;
 }): string {
-  const lang = detectCritiqueLanguage(params.occasion);
+  const lang = detectCritiqueLanguage(params.occasion, params.locale);
   const langDirective =
     lang === 'en'
       ? 'REQUIRED OUTPUT LANGUAGE: ENGLISH ONLY (write all JSON string fields strictly in English, ZERO Cyrillic).'
-      : 'REQUIRED OUTPUT LANGUAGE: RUSSIAN ONLY (пиши все текстовые поля JSON строго на русском языке).';
+      : lang === 'de'
+        ? 'REQUIRED OUTPUT LANGUAGE: GERMAN ONLY (schreibe alle JSON-Textfelder strikt auf Deutsch, kein Kyrillisch).'
+        : 'REQUIRED OUTPUT LANGUAGE: RUSSIAN ONLY (пиши все текстовые поля JSON строго на русском языке).';
 
   const wardrobeLines =
     params.wardrobe.length > 0
@@ -68,9 +73,11 @@ export function buildCritiqueUserContext(params: {
           .join('\n')
       : '(no past looks yet)';
 
+  const notSpecified = lang === 'en' ? 'not specified' : lang === 'de' ? 'nicht angegeben' : 'не указан';
+
   return [
     langDirective,
-    `CURRENTLY WORN OUTFIT IN PHOTO (evaluate ONLY what is visibly worn here) — Occasion / user note: ${params.occasion || 'не указан'}`,
+    `CURRENTLY WORN OUTFIT IN PHOTO (evaluate ONLY what is visibly worn here) — Occasion / user note: ${params.occasion || notSpecified}`,
     '',
     'AVAILABLE CLOSET ITEMS FOR SWAPS ONLY (DO NOT assume these are worn in the photo; use only for actionableProbe swaps):',
     wardrobeLines,
@@ -125,35 +132,74 @@ export interface CritiqueItemsDisplay {
   matchedExisting?: string[];
 }
 
+const TELEGRAM_LABELS: Record<
+  Locale,
+  {
+    score: string;
+    status: string;
+    whatWorks: string;
+    constraint: string;
+    probe: string;
+    matched: string;
+    added: string;
+  }
+> = {
+  ru: {
+    score: 'Оценка',
+    status: 'Статус',
+    whatWorks: 'Что работает',
+    constraint: 'Ограничение',
+    probe: 'Проба',
+    matched: 'Узнано из твоего шкафа:',
+    added: 'Добавлено в гардероб с фото (подтверди в 1 тап кнопками ниже):',
+  },
+  en: {
+    score: 'Score',
+    status: 'Status',
+    whatWorks: 'What works',
+    constraint: 'Constraint',
+    probe: 'Try next',
+    matched: 'Matched from your closet:',
+    added: 'Added to your closet from this photo (confirm in 1 tap below):',
+  },
+  de: {
+    score: 'Bewertung',
+    status: 'Status',
+    whatWorks: 'Was funktioniert',
+    constraint: 'Einschränkung',
+    probe: 'Nächster Versuch',
+    matched: 'Aus deinem Kleiderschrank erkannt:',
+    added: 'Neu zur Garderobe hinzugefügt (mit 1 Tipp unten bestätigen):',
+  },
+};
+
 export function formatCritiqueForTelegram(
   verdict: CritiqueVerdict,
-  itemsSummary: string[] | CritiqueItemsDisplay
+  itemsSummary: string[] | CritiqueItemsDisplay,
+  locale: Locale = 'ru'
 ): string {
+  const lbl = TELEGRAM_LABELS[locale] ?? TELEGRAM_LABELS.ru;
   const headline =
     verdict.status === 'complete'
-      ? `Оценка: ${verdict.score}/10 (${verdict.confidence}) — ${verdict.comparison}`
-      : `Статус: ${verdict.status} (${verdict.confidence}) — ${verdict.comparison}`;
+      ? `${lbl.score}: ${verdict.score}/10 (${verdict.confidence}) — ${verdict.comparison}`
+      : `${lbl.status}: ${verdict.status} (${verdict.confidence}) — ${verdict.comparison}`;
 
   const lines = [
     headline,
-    `Что работает: ${verdict.whatWorks}`,
-    `Ограничение [${verdict.mainConstraint.kind}]: ${verdict.mainConstraint.text}`,
-    `Проба: ${verdict.actionableProbe}`,
+    `${lbl.whatWorks}: ${verdict.whatWorks}`,
+    `${lbl.constraint} [${verdict.mainConstraint.kind}]: ${verdict.mainConstraint.text}`,
+    `${lbl.probe}: ${verdict.actionableProbe}`,
   ];
 
   const newlyAdded = Array.isArray(itemsSummary) ? itemsSummary : (itemsSummary.newlyAdded ?? []);
   const matchedExisting = Array.isArray(itemsSummary) ? [] : (itemsSummary.matchedExisting ?? []);
 
   if (matchedExisting.length > 0) {
-    lines.push('', 'Узнано из твоего шкафа:', ...matchedExisting.map((s) => `• ${s}`));
+    lines.push('', lbl.matched, ...matchedExisting.map((s) => `• ${s}`));
   }
 
   if (newlyAdded.length > 0) {
-    lines.push(
-      '',
-      'Добавлено в гардероб с фото (подтверди в 1 тап кнопками ниже):',
-      ...newlyAdded.map((s) => `• ${s}`)
-    );
+    lines.push('', lbl.added, ...newlyAdded.map((s) => `• ${s}`));
   }
 
   return lines.join('\n');

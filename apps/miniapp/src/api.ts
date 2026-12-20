@@ -1,3 +1,5 @@
+import type { Locale } from './i18n.js';
+
 export interface MiniAppLook {
   lookId: string;
   createdAt: string;
@@ -57,6 +59,57 @@ export interface MiniAppOverlay {
   };
 }
 
+export interface MiniAppProfile {
+  locale: Locale;
+  localeExplicit: boolean;
+  plan: string;
+  inviteQuota: number;
+  inviteCodeUsed: string | null;
+  legalVersionRequired: string;
+  legalAccepted: boolean;
+  legalAcceptedAt: string | null;
+}
+
+export interface MiniAppInvite {
+  code: string;
+  maxUses: number;
+  usedCount: number;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface MiniAppInvitesResponse {
+  quota: number;
+  remainingQuota: number;
+  referredCount: number;
+  invites: MiniAppInvite[];
+  botUsername: string | null;
+}
+
+export interface LegalDocView {
+  kind: 'eula' | 'terms' | 'privacy' | 'disclaimer';
+  version: string;
+  title: string;
+  summary: string;
+  body: string;
+}
+
+export interface LegalBundleResponse {
+  version: string;
+  locale: Locale;
+  consentPrompt: string;
+  documents: Record<'eula' | 'terms' | 'privacy' | 'disclaimer', LegalDocView>;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string
+  ) {
+    super(`API ${status}: ${code}`);
+  }
+}
+
 declare global {
   interface Window {
     Telegram?: {
@@ -84,12 +137,30 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!res.ok) {
-    throw new Error(`API ${res.status}`);
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(res.status, body.error ?? `http_${res.status}`);
   }
   return (await res.json()) as T;
 }
 
 export const miniAppApi = {
+  getProfile: () => apiFetch<MiniAppProfile>('/api/me/profile'),
+  setLocale: (locale: Locale) =>
+    apiFetch<{ ok: true; locale: Locale }>('/api/me/locale', {
+      method: 'POST',
+      body: JSON.stringify({ locale }),
+    }),
+  acceptConsent: () =>
+    apiFetch<{ ok: true; version: string; acceptedAt: string }>('/api/me/consent', {
+      method: 'POST',
+      body: JSON.stringify({ accept: true }),
+    }),
+  getLegal: (locale: Locale) => apiFetch<LegalBundleResponse>(`/api/legal?lang=${encodeURIComponent(locale)}`),
+  getInvites: () => apiFetch<MiniAppInvitesResponse>('/api/me/invites'),
+  createInvite: () =>
+    apiFetch<{ invite: MiniAppInvite; remainingQuota: number }>('/api/me/invites', {
+      method: 'POST',
+    }),
   listLooks: () => apiFetch<{ looks: MiniAppLook[] }>('/api/me/looks'),
   listWardrobe: () => apiFetch<{ items: MiniAppItem[] }>('/api/me/wardrobe'),
   getDigest: () => apiFetch<MiniAppDigest>('/api/me/digest'),
