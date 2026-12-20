@@ -19,12 +19,13 @@ MINIAPP_URL="${MINIAPP_URL%/}"
 cp "$API_DIR/wrangler.example.toml" "$API_DIR/wrangler.toml"
 node -e '
   const fs = require("node:fs");
-  const [p, uuid, url] = process.argv.slice(1);
+  const [p, uuid, url, botUser] = process.argv.slice(1);
   const text = fs.readFileSync(p, "utf8")
     .replace("<YOUR_D1_DATABASE_UUID>", uuid)
-    .replace("https://<YOUR_WORKER_DOMAIN>", url);
+    .replace("https://<YOUR_WORKER_DOMAIN>", url)
+    .replace("<YOUR_BOT_USERNAME>", (botUser || "").replace(/^@/, ""));
   fs.writeFileSync(p, text, "utf8");
-' "$API_DIR/wrangler.toml" "$D1_DATABASE_ID" "$MINIAPP_URL"
+' "$API_DIR/wrangler.toml" "$D1_DATABASE_ID" "$MINIAPP_URL" "${TELEGRAM_BOT_USERNAME:-}"
 
 cd "$ROOT_DIR"
 npm run build:miniapp

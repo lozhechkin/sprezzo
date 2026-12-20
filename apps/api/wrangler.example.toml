@@ -40,6 +40,7 @@ TIER2_MODEL = "gpt-4.1"
 GEMINI_TIER1_MODEL = "gemini-2.5-flash"
 GEMINI_TIER2_MODEL = "gemini-2.5-pro"
 MINIAPP_URL = "https://<YOUR_WORKER_DOMAIN>"
+TELEGRAM_BOT_USERNAME = "<YOUR_BOT_USERNAME>"
 
 # Secrets (set via `wrangler secret put <NAME>`, NEVER in this file):
 # - TELEGRAM_BOT_TOKEN
