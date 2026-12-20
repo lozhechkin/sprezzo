@@ -53,6 +53,8 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
       'assets/styles.css',
       'assets/app.js',
       'assets/brand-mark.svg',
+      'assets/logo-mark.png',
+      'assets/favicon.png',
       'assets/og-sprezzo.svg',
       'assets/video-poster-en.svg',
       'assets/video-poster-ru.svg',
@@ -91,7 +93,14 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
 
       // Public boundary hygiene: zero local filesystem paths, personal emails, or secret-like tokens
       expect(html).not.toMatch(/\/home\/|\/Users\/|@gmail\.com|sk-[A-Za-z0-9]{10,}|AIza[A-Za-z0-9_-]{10,}/i);
+
+      // LDS v1 editorial copy hygiene: no internal engineering jargon or exposed director notes on user-facing landing
+      expect(html).not.toMatch(/FinOps|Progressive Disclosure|tenant_id|Circuit Breaker|HMAC-signed|Shot direction/i);
     }
+
+    // LDS v1 Anti-Slop CSS guardrails: no gradients, blur, drop shadows, or pill eyebrow badges
+    const css = readFileSync(resolve(distRoot, 'assets/styles.css'), 'utf-8');
+    expect(css).not.toMatch(/backdrop-filter|linear-gradient|radial-gradient|box-shadow|border-radius:\s*999px/i);
 
     // Verify strict CSP & security headers in _headers
     const headers = readFileSync(resolve(distRoot, '_headers'), 'utf-8');
