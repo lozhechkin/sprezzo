@@ -75,6 +75,7 @@ export function App() {
   const [capsuleDays, setCapsuleDays] = useState(3);
   const [capsuleOccasion, setCapsuleOccasion] = useState(t.defaultCapsuleOccasion);
   const [styleInput, setStyleInput] = useState('');
+  const [feedbackInput, setFeedbackInput] = useState('');
   const [mergeSource, setMergeSource] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [demoMode, setDemoMode] = useState(false);
@@ -291,6 +292,23 @@ export function App() {
     setStatusMsg(t.styleResetMsg);
   }
 
+  async function onSubmitFeedback() {
+    const msg = feedbackInput.trim();
+    if (!msg) return;
+    if (demoMode) {
+      setFeedbackInput('');
+      setStatusMsg('Демо-режим: отзыв принят локально.');
+      return;
+    }
+    try {
+      await miniAppApi.submitFeedback(msg);
+      setFeedbackInput('');
+      setStatusMsg('Спасибо! Отзыв отправлен продуктовому агенту Sprezzo анонимно.');
+    } catch {
+      setStatusMsg('Не удалось отправить отзыв (проверь лимит 10/день или попробуй чуть позже).');
+    }
+  }
+
   async function onExport() {
     const data = demoMode ? { looks, items, overlay } : await miniAppApi.exportData();
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -333,9 +351,12 @@ export function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <div>
-          <p className="eyebrow">{t.eyebrow}</p>
-          <h1>Sprezzo</h1>
+        <div className="brand-lockup">
+          <img className="brand-mark" src="/logo-mark.png" alt="Sprezzo" width={36} height={36} />
+          <div>
+            <p className="eyebrow">{t.eyebrow}</p>
+            <h1>Sprezzo</h1>
+          </div>
         </div>
         <div className="topbar-right">
           {demoMode && <span className="pill">{t.previewPill}</span>}
@@ -597,6 +618,33 @@ export function App() {
               )}
             </div>
           )}
+
+          <div className="card">
+            <h2>{locale === 'en' ? 'Message the Product Agent' : locale === 'de' ? 'Feedback an den Product Agent' : 'Написать продуктовому агенту'}</h2>
+            <p className="meta">
+              {locale === 'en'
+                ? 'Bug, idea, or critique issue? Sent anonymously to the Sprezzo PO agent (no photos or contacts attached, $0).'
+                : locale === 'de'
+                  ? 'Bug, Idee oder Kritik-Fehler? Wird anonym an den Sprezzo Product Agent gesendet (ohne Fotos oder Kontakte, $0).'
+                  : 'Идея, баг или ошибка разбора? Сообщение уйдёт анонимно напрямую PO-агенту Sprezzo (без привязки к твоим фото и контактам, $0).'}
+            </p>
+            <textarea
+              className="input"
+              rows={3}
+              placeholder={
+                locale === 'en'
+                  ? 'e.g. missed my jacket or would love a button for...'
+                  : locale === 'de'
+                    ? 'z.B. Jacke nicht erkannt oder Wunsch nach...'
+                    : 'Например: не узнал мою куртку или не хватает кнопки...'
+              }
+              value={feedbackInput}
+              onChange={(e) => setFeedbackInput(e.target.value)}
+            />
+            <button className="btn-primary" onClick={() => void onSubmitFeedback()}>
+              {locale === 'en' ? 'Send feedback' : locale === 'de' ? 'Feedback senden' : 'Отправить отзыв'}
+            </button>
+          </div>
 
           <div className="card">
             <h2>{t.legalTitle}</h2>

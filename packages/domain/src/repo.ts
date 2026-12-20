@@ -1234,6 +1234,8 @@ export class TenantScopedRepo {
     probeUsefulRatePct: number;
     hallucinationRatePct: number;
     overlayAdoptionPct: number;
+    firstItemConfirmPct: number;
+    feedbackSubmittedCount: number;
   }> {
     const rowsRes = await this.db
       .prepare('SELECT tenant_hash, event_name, created_at FROM product_events ORDER BY created_at ASC')
@@ -1249,18 +1251,22 @@ export class TenantScopedRepo {
     const firstStartByUser = new Map<string, number>();
     const feedbackUsers = new Set<string>();
     const overlayUsers = new Set<string>();
+    const confirmUsers = new Set<string>();
     const returningEvents = new Set([
       'first_feedback_or_look_completed',
       'outfit_requested',
       'capsule_requested',
       'weekly_digest_viewed',
       'item_confirmed',
+      'item_merged',
       'style_overlay_updated',
+      'feedback_submitted',
     ]);
 
     let probeUsefulCount = 0;
     let hallucinationFlagCount = 0;
     let totalLooksCompleted = 0;
+    let feedbackSubmittedCount = 0;
 
     for (const ev of events) {
       if (ev.eventName === 'onboarding_started') {
@@ -1271,10 +1277,14 @@ export class TenantScopedRepo {
         totalLooksCompleted += 1;
       } else if (ev.eventName === 'style_overlay_updated') {
         overlayUsers.add(ev.tenantHash);
+      } else if (ev.eventName === 'item_confirmed') {
+        confirmUsers.add(ev.tenantHash);
       } else if (ev.eventName === 'probe_useful') {
         probeUsefulCount += 1;
       } else if (ev.eventName === 'hallucination_flag') {
         hallucinationFlagCount += 1;
+      } else if (ev.eventName === 'feedback_submitted') {
+        feedbackSubmittedCount += 1;
       }
     }
 
@@ -1318,6 +1328,8 @@ export class TenantScopedRepo {
       probeUsefulRatePct: pct(probeUsefulCount, totalLooksCompleted),
       hallucinationRatePct: pct(hallucinationFlagCount, totalLooksCompleted),
       overlayAdoptionPct: pct(overlayUsers.size, startedUsers),
+      firstItemConfirmPct: pct(confirmUsers.size, usersWithFirstFeedback),
+      feedbackSubmittedCount,
     };
   }
 

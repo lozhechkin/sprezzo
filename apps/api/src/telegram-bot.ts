@@ -284,11 +284,14 @@ export async function handleTelegramUpdate(params: {
   const chatId = msg.chat.id;
   const tgHash = await sha256Hex(`tg:${msg.from.id}`);
   const text = (msg.text ?? '').trim();
+  const rawCmd = text.startsWith('/') ? (text.split(/\s+/)[0] ?? '') : '';
+  const cmd = rawCmd ? rawCmd.toLowerCase().replace(/@[a-z0-9_]+$/i, '') : '';
+  const cmdArgs = rawCmd ? text.slice(rawCmd.length).trim() : '';
 
   // Admin bot commands (/admin_ban, /admin_unban) — restricted strictly to ADMIN_TELEGRAM_USER_IDS
   if (isAdminTelegramUser(msg.from.id, env)) {
-    if (text.startsWith('/admin_ban ')) {
-      const parts = text.slice('/admin_ban '.length).trim().split(/\s+/);
+    if (cmd === '/admin_ban') {
+      const parts = cmdArgs.split(/\s+/).filter(Boolean);
       const targetId = parts[0] ?? '';
       const reason = parts.slice(1).join(' ') || 'admin_ban';
       if (!targetId) {
@@ -306,8 +309,8 @@ export async function handleTelegramUpdate(params: {
       return { ok: true, action: 'admin_user_banned' };
     }
 
-    if (text.startsWith('/admin_unban ')) {
-      const targetId = text.slice('/admin_unban '.length).trim().split(/\s+/)[0] ?? '';
+    if (cmd === '/admin_unban') {
+      const targetId = cmdArgs.split(/\s+/)[0] ?? '';
       if (!targetId) {
         await tg.sendMessage(chatId, 'Usage: /admin_unban <telegram_user_id_or_hash>');
         return { ok: true, action: 'admin_unban_usage' };
@@ -327,12 +330,21 @@ export async function handleTelegramUpdate(params: {
     return { ok: true, action: 'user_banned' };
   }
 
-  const { tenant } = await repo.getOrCreateTenantByHash(tgHash, nowIso, msg.from.language_code);
+  const { tenant, isNew } = await repo.getOrCreateTenantByHash(tgHash, nowIso, msg.from.language_code);
   const m = getBotMessages(tenant.locale);
 
-  // 2) Zero-chore /start onboarding (with optional referral deep-link /start <INVITE_CODE>)
-  if (text === '/start' || text.startsWith('/start ')) {
-    const startArg = text.slice('/start'.length).trim();
+  if (isNew && cmd !== '/start') {
+    await repo.recordProductEvent({
+      tenantHash: tgHash,
+      eventName: 'onboarding_started',
+      featureFlags: { locale: tenant.locale },
+      nowIso,
+    });
+  }
+
+  // 2) Zero-chore /start onboarding (with optional referral deep-link /start <INVITE_CODE> and /start@bot)
+  if (cmd === '/start') {
+    const startArg = cmdArgs;
     let inviteBanner = '';
     if (startArg) {
       const redeem = await repo.redeemInvite({
@@ -357,7 +369,7 @@ export async function handleTelegramUpdate(params: {
     await repo.recordProductEvent({
       tenantHash: tgHash,
       eventName: 'onboarding_started',
-      featureFlags: { locale: tenant.locale },
+      featureFlags: { locale: tenant.locale, ...(startArg ? { ref: startArg.slice(0, 48) } : {}) },
       nowIso,
     });
 
@@ -396,7 +408,7 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 2c) Legal documents & explicit consent (/legal, /eula, /terms, /privacy, /disclaimer, /accept)
-  if (text === '/accept') {
+  if (cmd === '/accept') {
     await repo.acceptLegalConsent(tenant.tenantId, LEGAL_VERSION, nowIso);
     await repo.recordProductEvent({
       tenantHash: tgHash,
@@ -408,14 +420,14 @@ export async function handleTelegramUpdate(params: {
     return { ok: true, action: 'legal_consent_accepted' };
   }
 
-  if (text === '/legal') {
+  if (cmd === '/legal') {
     const accepted = repo.hasAcceptedLegal(tenant);
     await tg.sendMessage(chatId, m.legalSummary(LEGAL_VERSION, accepted), buildLegalKeyboard(tenant.locale, accepted));
     return { ok: true, action: 'legal_shown' };
   }
 
-  if (text === '/eula' || text === '/terms' || text === '/privacy' || text === '/disclaimer') {
-    const kind = text.slice(1) as LegalDocumentKind;
+  if (cmd === '/eula' || cmd === '/terms' || cmd === '/privacy' || cmd === '/disclaimer') {
+    const kind = cmd.slice(1) as LegalDocumentKind;
     const doc = getLegalDocument(tenant.locale, kind);
     const accepted = repo.hasAcceptedLegal(tenant);
     await tg.sendMessage(
@@ -427,8 +439,8 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 2d) Referral invites (/invite, /invite new, /redeem <CODE>)
-  if (text === '/redeem' || text.startsWith('/redeem ')) {
-    const code = text.slice('/redeem'.length).trim();
+  if (cmd === '/redeem') {
+    const code = cmdArgs;
     const redeem = await repo.redeemInvite({
       code,
       childTenantId: tenant.tenantId,
@@ -492,14 +504,14 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 3) 1-click export
-  if (text === '/export') {
+  if (cmd === '/export') {
     const exported = await repo.exportTenantData(tenant.tenantId);
     await tg.sendMessage(chatId, m.exportReady(exported.looks.length, exported.wardrobe.length));
     return { ok: true, action: 'export' };
   }
 
   // 4) 1-click hard delete (D1 + R2)
-  if (text === '/delete_me') {
+  if (cmd === '/delete_me') {
     const { deletedR2Keys } = await repo.hardDeleteTenant(tenant.tenantId, nowIso);
     if (deletedR2Keys.length > 0) {
       await media.delete(deletedR2Keys);
@@ -508,9 +520,9 @@ export async function handleTelegramUpdate(params: {
     return { ok: true, action: 'hard_deleted' };
   }
 
-  // 4b) Tier 0 ($0) Daily Outfit suggestion from real passive wardrobe
-  if (text === '/outfit' || text.startsWith('/outfit ')) {
-    const occasion = text.slice('/outfit'.length).trim();
+  // 4b) Tier 0 ($0) Daily Outfit suggestion from real passive wardrobe (Discovery H-01 / H-05)
+  if (cmd === '/outfit') {
+    const occasion = cmdArgs;
     const wardrobe = await repo.listWardrobe(tenant.tenantId);
     const plan = suggestDailyOutfits(wardrobe, occasion, tenant.locale);
     await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'outfit_requested', nowIso });
@@ -531,9 +543,9 @@ export async function handleTelegramUpdate(params: {
     return { ok: true, action: 'outfit_suggested' };
   }
 
-  // 4c) Tier 0 ($0) Travel Capsule planner
-  if (text === '/capsule' || text.startsWith('/capsule ')) {
-    const rawArgs = text.slice('/capsule'.length).trim();
+  // 4c) Tier 0 ($0) Travel Capsule planner (Discovery H-05)
+  if (cmd === '/capsule') {
+    const rawArgs = cmdArgs;
     const daysMatch = rawArgs.match(/\b(\d{1,2})\b/);
     const days = daysMatch ? Number(daysMatch[1]) : 3;
     const occasion = rawArgs.replace(/\b\d{1,2}\b/, '').trim() || m.defaultTripOccasion;
@@ -567,8 +579,8 @@ export async function handleTelegramUpdate(params: {
     return { ok: true, action: 'capsule_built' };
   }
 
-  // 4d) Tier 0 ($0) Weekly Wardrobe Digest
-  if (text === '/digest') {
+  // 4d) Tier 0 ($0) Weekly Wardrobe Digest (Discovery H-07 — D7 Retention driver)
+  if (cmd === '/digest') {
     const [wardrobe, looks] = await Promise.all([
       repo.listWardrobe(tenant.tenantId),
       repo.listLooks(tenant.tenantId, 30),
@@ -579,13 +591,15 @@ export async function handleTelegramUpdate(params: {
     return { ok: true, action: 'digest_sent' };
   }
 
-  // 4e) Tier 0 ($0) Active Style Overlay inspection & instant reset
+  // 4e) Tier 0 ($0) Active Style Overlay inspection & instant reset (/style, /style reset)
   if (
-    text === '/style' ||
-    text === '/style reset' ||
+    cmd === '/style' ||
     /^(сброс(ь|ить)\s+стиль|reset\s+style|stil\s+zurücksetzen)$/i.test(text)
   ) {
-    if (text === '/style reset' || /^(сброс(ь|ить)\s+стиль|reset\s+style|stil\s+zurücksetzen)$/i.test(text)) {
+    if (
+      (cmd === '/style' && cmdArgs.toLowerCase() === 'reset') ||
+      /^(сброс(ь|ить)\s+стиль|reset\s+style|stil\s+zurücksetzen)$/i.test(text)
+    ) {
       await repo.resetStyleOverlay(tenant.tenantId);
       await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'style_overlay_reset', nowIso });
       await tg.sendMessage(chatId, m.styleReset);
@@ -613,14 +627,14 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 4f) Tier 0 ($0) Quick Help (/help)
-  if (text === '/help') {
+  if (cmd === '/help') {
     await tg.sendMessage(chatId, m.helpText);
     return { ok: true, action: 'help_sent' };
   }
 
   // 4g) Tier 0 ($0) Direct-to-PO anonymized feedback (/feedback <text>)
-  if (text === '/feedback' || /^\/feedback(?:@[A-Za-z0-9_]+)?(?:\s+[\s\S]*)?$/i.test(text)) {
-    const feedbackBody = text.replace(/^\/feedback(?:@[A-Za-z0-9_]+)?\s*/i, '').trim();
+  if (cmd === '/feedback') {
+    const feedbackBody = cmdArgs;
     if (!feedbackBody) {
       await tg.sendMessage(chatId, m.feedbackPrompt);
       return { ok: true, action: 'feedback_prompted' };

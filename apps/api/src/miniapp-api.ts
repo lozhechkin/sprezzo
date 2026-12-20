@@ -228,7 +228,14 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     if (ban.banned) {
       return { error: 'user_banned' as const, status: 403 as const };
     }
-    const { tenant } = await deps.repo.getOrCreateTenantByHash(tgHash, undefined, tgUser.languageCode);
+    const { tenant, isNew } = await deps.repo.getOrCreateTenantByHash(tgHash, undefined, tgUser.languageCode);
+    if (isNew) {
+      await deps.repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'onboarding_started',
+        featureFlags: { source: 'miniapp', locale: tenant.locale },
+      });
+    }
     return { tenant, tgHash, deps };
   }
 
@@ -337,6 +344,11 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
       ctx.deps.repo.listWardrobe(ctx.tenant.tenantId),
       ctx.deps.repo.listLooks(ctx.tenant.tenantId, 30),
     ]);
+    await ctx.deps.repo.recordProductEvent({
+      tenantHash: ctx.tgHash,
+      eventName: 'weekly_digest_viewed',
+      featureFlags: { source: 'miniapp' },
+    });
     return c.json(buildWeeklyWardrobeDigest(wardrobe, looks, new Date().toISOString(), ctx.tenant.locale));
   });
 
@@ -348,6 +360,11 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     const occasion = (c.req.query('occasion') ?? defaultOcc).trim() || defaultOcc;
     const rainyOrCold = c.req.query('rainy') === '1' || c.req.query('rainy') === 'true';
     const wardrobe = await ctx.deps.repo.listWardrobe(ctx.tenant.tenantId);
+    await ctx.deps.repo.recordProductEvent({
+      tenantHash: ctx.tgHash,
+      eventName: 'capsule_requested',
+      featureFlags: { source: 'miniapp', days },
+    });
     return c.json(buildDeterministicTravelCapsule(wardrobe, { days, occasion, rainyOrCold, locale: ctx.tenant.locale }));
   });
 
@@ -356,6 +373,11 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
     const ok = await ctx.deps.repo.confirmWardrobeItem(ctx.tenant.tenantId, c.req.param('itemId'));
     if (!ok) return c.json({ error: 'not_found' }, 404);
+    await ctx.deps.repo.recordProductEvent({
+      tenantHash: ctx.tgHash,
+      eventName: 'item_confirmed',
+      featureFlags: { source: 'miniapp' },
+    });
     return c.json({ ok: true });
   });
 
@@ -368,6 +390,11 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     }
     const ok = await ctx.deps.repo.mergeWardrobeItems(ctx.tenant.tenantId, body.sourceItemId, body.targetItemId);
     if (!ok) return c.json({ error: 'not_found_or_invalid' }, 404);
+    await ctx.deps.repo.recordProductEvent({
+      tenantHash: ctx.tgHash,
+      eventName: 'item_merged',
+      featureFlags: { source: 'miniapp' },
+    });
     return c.json({ ok: true });
   });
 
@@ -404,6 +431,11 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
         instruction,
       });
       const overlay = await ctx.deps.repo.upsertStyleOverlay(ctx.tenant.tenantId, instruction, compiled.rules);
+      await ctx.deps.repo.recordProductEvent({
+        tenantHash: ctx.tgHash,
+        eventName: 'style_overlay_updated',
+        featureFlags: { source: 'miniapp' },
+      });
       return c.json({ overlay });
     } catch (err) {
       if (err instanceof UserQuotaExceededError) {
@@ -423,7 +455,48 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     const ctx = await requireMiniAppTenant(c);
     if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
     await ctx.deps.repo.resetStyleOverlay(ctx.tenant.tenantId);
+    await ctx.deps.repo.recordProductEvent({
+      tenantHash: ctx.tgHash,
+      eventName: 'style_overlay_reset',
+      featureFlags: { source: 'miniapp' },
+    });
     return c.json({ ok: true });
+  });
+
+  app.post('/api/me/feedback', async (c) => {
+    const ctx = await requireMiniAppTenant(c);
+    if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
+    const body = (await c.req.json()) as { message?: string };
+    const message = (body.message ?? '').trim();
+    if (!message) return c.json({ error: 'message required' }, 400);
+
+    const nowIso = new Date().toISOString();
+    const dayPrefix = nowIso.slice(0, 10);
+    const dayExpiresIso = new Date(Date.parse(`${dayPrefix}T00:00:00Z`) + 24 * 3600_000).toISOString();
+    const fbRate = await ctx.deps.repo.checkAndConsumeRateLimit({
+      tenantId: ctx.tenant.tenantId,
+      bucketKey: `feedback_day:${dayPrefix}`,
+      limit: 10,
+      expiresAtIso: dayExpiresIso,
+    });
+    if (!fbRate.allowed) {
+      return c.json({ error: 'daily_feedback_limit_reached' }, 429);
+    }
+
+    const { feedbackId } = await ctx.deps.repo.recordUserFeedback({
+      tenantId: ctx.tenant.tenantId,
+      tenantHash: ctx.tgHash,
+      message,
+      category: 'general',
+      nowIso,
+    });
+    await ctx.deps.repo.recordProductEvent({
+      tenantHash: ctx.tgHash,
+      eventName: 'feedback_submitted',
+      featureFlags: { source: 'miniapp' },
+      nowIso,
+    });
+    return c.json({ ok: true, feedbackId });
   });
 
   app.get('/api/me/export', async (c) => {
