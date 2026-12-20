@@ -2,6 +2,7 @@ import type {
   CritiqueVerdict,
   DetectedGarment,
   GarmentCategory,
+  Locale,
   LookRecord,
   StyleOverlayRules,
   TenantScopedRepo,
@@ -30,6 +31,42 @@ export const DEFAULT_GATEWAY_MODELS: GatewayModels = {
   tier1Model: 'gpt-4o-mini',
   tier2Model: 'gpt-4.1',
 };
+
+export interface UserHardQuotaPolicy {
+  dailyRequestLimit: number;
+  monthlyRequestLimit: number;
+  dailyTokenLimit: number;
+  monthlyTokenLimit: number;
+  dailySpendCapUsd: number;
+  monthlySpendCapUsd: number;
+}
+
+export const DEFAULT_USER_HARD_QUOTA_POLICY: UserHardQuotaPolicy = {
+  dailyRequestLimit: 20,
+  monthlyRequestLimit: 200,
+  dailyTokenLimit: 120_000,
+  monthlyTokenLimit: 1_500_000,
+  dailySpendCapUsd: 0.5,
+  monthlySpendCapUsd: 2.0,
+};
+
+export type QuotaMetric =
+  | 'daily_requests'
+  | 'monthly_requests'
+  | 'daily_tokens'
+  | 'monthly_tokens'
+  | 'daily_spend_usd'
+  | 'monthly_spend_usd';
+
+export class UserQuotaExceededError extends Error {
+  constructor(
+    public readonly metric: QuotaMetric,
+    public readonly current: number,
+    public readonly limit: number
+  ) {
+    super(`Per-user hard anti-abuse limit reached (${metric}: ${current} >= ${limit})`);
+  }
+}
 
 export class BudgetKillSwitchError extends Error {
   constructor(public readonly circuit: CircuitDecision) {
@@ -62,13 +99,53 @@ export class ProductAIGateway {
     private readonly provider: ModelProvider,
     private readonly repo: TenantScopedRepo,
     private readonly models: GatewayModels = DEFAULT_GATEWAY_MODELS,
-    private readonly budgetPolicy: BudgetPolicy = DEFAULT_BUDGET_POLICY
+    private readonly budgetPolicy: BudgetPolicy = DEFAULT_BUDGET_POLICY,
+    private readonly userQuotaPolicy: UserHardQuotaPolicy = DEFAULT_USER_HARD_QUOTA_POLICY
   ) {}
 
   async getCircuitState(nowIso = new Date().toISOString()): Promise<CircuitDecision> {
     const monthPrefix = nowIso.slice(0, 7);
     const mtdSpend = await this.repo.getMtdRealApiSpendUsd(monthPrefix);
     return evaluateCircuitBreaker(mtdSpend, this.budgetPolicy);
+  }
+
+  /**
+   * Hard per-user anti-abuse gate. Fails closed BEFORE any paid LLM API call
+   * if daily/monthly request, token, or USD caps are reached.
+   */
+  async assertUserWithinHardLimits(tenantHash: string, nowIso = new Date().toISOString()): Promise<void> {
+    const [usage, overrides] = await Promise.all([
+      this.repo.getUserUsageWindow(tenantHash, nowIso),
+      this.repo.getTenantQuotaOverridesByHash(tenantHash),
+    ]);
+
+    const effective: UserHardQuotaPolicy = {
+      dailyRequestLimit: overrides.dailyRequestLimit ?? this.userQuotaPolicy.dailyRequestLimit,
+      monthlyRequestLimit: overrides.monthlyRequestLimit ?? this.userQuotaPolicy.monthlyRequestLimit,
+      dailyTokenLimit: overrides.dailyTokenLimit ?? this.userQuotaPolicy.dailyTokenLimit,
+      monthlyTokenLimit: overrides.monthlyTokenLimit ?? this.userQuotaPolicy.monthlyTokenLimit,
+      dailySpendCapUsd: overrides.dailySpendLimitUsd ?? this.userQuotaPolicy.dailySpendCapUsd,
+      monthlySpendCapUsd: overrides.monthlySpendLimitUsd ?? this.userQuotaPolicy.monthlySpendCapUsd,
+    };
+
+    if (usage.requestsToday >= effective.dailyRequestLimit) {
+      throw new UserQuotaExceededError('daily_requests', usage.requestsToday, effective.dailyRequestLimit);
+    }
+    if (usage.requestsMonth >= effective.monthlyRequestLimit) {
+      throw new UserQuotaExceededError('monthly_requests', usage.requestsMonth, effective.monthlyRequestLimit);
+    }
+    if (usage.tokensToday >= effective.dailyTokenLimit) {
+      throw new UserQuotaExceededError('daily_tokens', usage.tokensToday, effective.dailyTokenLimit);
+    }
+    if (usage.tokensMonth >= effective.monthlyTokenLimit) {
+      throw new UserQuotaExceededError('monthly_tokens', usage.tokensMonth, effective.monthlyTokenLimit);
+    }
+    if (usage.spendTodayUsd >= effective.dailySpendCapUsd) {
+      throw new UserQuotaExceededError('daily_spend_usd', usage.spendTodayUsd, effective.dailySpendCapUsd);
+    }
+    if (usage.spendMonthUsd >= effective.monthlySpendCapUsd) {
+      throw new UserQuotaExceededError('monthly_spend_usd', usage.spendMonthUsd, effective.monthlySpendCapUsd);
+    }
   }
 
   async analyzeMorningSelfie(params: {
@@ -79,6 +156,7 @@ export class ProductAIGateway {
     wardrobe: WardrobeItem[];
     recentLooks: LookRecord[];
     overlay: StyleOverlayRules | null;
+    locale?: Locale;
     nowIso?: string;
   }): Promise<SelfieAnalysisResult> {
     const nowIso = params.nowIso ?? new Date().toISOString();
@@ -86,6 +164,9 @@ export class ProductAIGateway {
     if (!circuit.allowApiCall) {
       throw new BudgetKillSwitchError(circuit);
     }
+
+    // Hard anti-abuse per-user quota check (fail-closed BEFORE Step 1 LLM call)
+    await this.assertUserWithinHardLimits(params.tenantHash, nowIso);
 
     let sessionRealCostUsd = 0;
 
@@ -129,6 +210,9 @@ export class ProductAIGateway {
 
     const detectedGarments = parseGarments(extractRes.text);
 
+    // Re-check per-user hard caps BEFORE Step 2 LLM call
+    await this.assertUserWithinHardLimits(params.tenantHash, nowIso);
+
     // Step 2 — Tier 2 (or downgraded Tier 1 when Circuit Breaker >= 90%): Critique 2.0 + User Style Overlay
     const useTier1ForCritique = circuit.stage === 'throttle_90';
     const critiqueTier = useTier1ForCritique ? 'tier1' : 'tier2';
@@ -142,6 +226,7 @@ export class ProductAIGateway {
         occasion: params.occasion,
         wardrobe: params.wardrobe,
         recentLooks: params.recentLooks,
+        locale: params.locale,
       }),
       imageBase64Jpeg: params.imageBase64Jpeg,
       maxOutputTokens: 700,
@@ -194,12 +279,15 @@ export class ProductAIGateway {
     const nowIso = params.nowIso ?? new Date().toISOString();
     const circuit = await this.getCircuitState(nowIso);
     if (!circuit.allowApiCall) {
-      // Graceful zero-cost deterministic fallback when kill-switch is active
+      // Graceful zero-cost deterministic fallback when global kill-switch is active
       return {
         rules: heuristicParseOverlayInstruction(params.currentRules, params.instruction),
         realCostUsd: 0,
       };
     }
+
+    // Hard anti-abuse per-user quota check (fail-closed BEFORE calling LLM API)
+    await this.assertUserWithinHardLimits(params.tenantHash, nowIso);
 
     try {
       const res = await this.provider.invoke({
@@ -235,7 +323,10 @@ export class ProductAIGateway {
         rules: mergeOverlayRules(params.currentRules, parsed),
         realCostUsd: cost,
       };
-    } catch {
+    } catch (err) {
+      if (err instanceof UserQuotaExceededError || err instanceof BudgetKillSwitchError) {
+        throw err;
+      }
       return {
         rules: heuristicParseOverlayInstruction(params.currentRules, params.instruction),
         realCostUsd: 0,
@@ -262,7 +353,7 @@ function parseGarments(text: string): DetectedGarment[] {
       const cat = VALID_CATEGORIES.has(g.category as GarmentCategory) ? (g.category as GarmentCategory) : 'top';
       return {
         category: cat,
-        title: String(g.title ?? 'Вещь').slice(0, 120),
+        title: String(g.title ?? 'Item').slice(0, 120),
         color: String(g.color ?? '').slice(0, 60),
         fabric: String(g.fabric ?? '').slice(0, 60),
         matchedItemId: g.matchedItemId ? String(g.matchedItemId) : null,

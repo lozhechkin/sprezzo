@@ -10,7 +10,7 @@ export const OVERLAY_COMPILER_PROMPT = [
 
 /**
  * Deterministic fast-path fallback / local sanitizer for free-form Telegram style updates
- * (e.g. "смягчи тон", "будь жёстче", "хочу эстетику 90-х", "ориентир sprezzatura").
+ * (RU / EN / DE: e.g. "смягчи тон", "softer tone", "sanfterer Ton", "ориентир sprezzatura").
  */
 export function mergeOverlayRules(base: StyleOverlayRules | null, patch: Partial<StyleOverlayRules>): StyleOverlayRules {
   const prev = base ?? DEFAULT_OVERLAY_RULES;
@@ -47,17 +47,41 @@ export function heuristicParseOverlayInstruction(
   const lower = text.toLowerCase();
   const patch: Partial<StyleOverlayRules> = { customRules: [text] };
 
-  if (lower.includes('смягч') || lower.includes('мягч') || lower.includes('бережно') || lower.includes('gentle')) {
+  if (
+    lower.includes('смягч') ||
+    lower.includes('мягч') ||
+    lower.includes('бережно') ||
+    lower.includes('gentle') ||
+    lower.includes('softer') ||
+    lower.includes('sanft') ||
+    lower.includes('freundlich')
+  ) {
     patch.tone = 'gentle';
     patch.strictness = 'low';
-  } else if (lower.includes('жёстч') || lower.includes('жестч') || lower.includes('критич') || lower.includes('strict')) {
+  } else if (
+    lower.includes('жёстч') ||
+    lower.includes('жестч') ||
+    lower.includes('критич') ||
+    lower.includes('strict') ||
+    lower.includes('harsher') ||
+    lower.includes('streng') ||
+    lower.includes('kritisch')
+  ) {
     patch.tone = 'strict';
     patch.strictness = 'high';
-  } else if (lower.includes('сброс') || lower.includes('дефолт') || lower.includes('reset')) {
+  } else if (lower.includes('сброс') || lower.includes('дефолт') || lower.includes('reset') || lower.includes('zurücksetz')) {
     return { ...DEFAULT_OVERLAY_RULES };
   }
 
-  if (lower.includes('90') || lower.includes('sprezzatura') || lower.includes('олд мани') || lower.includes('streetwear') || lower.includes('минимал')) {
+  if (
+    lower.includes('90') ||
+    lower.includes('sprezzatura') ||
+    lower.includes('олд мани') ||
+    lower.includes('old money') ||
+    lower.includes('streetwear') ||
+    lower.includes('минимал') ||
+    lower.includes('minimal')
+  ) {
     patch.targetAesthetic = text;
     patch.tone = patch.tone ?? 'custom';
   }
