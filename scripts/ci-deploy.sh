@@ -19,13 +19,16 @@ MINIAPP_URL="${MINIAPP_URL%/}"
 cp "$API_DIR/wrangler.example.toml" "$API_DIR/wrangler.toml"
 node -e '
   const fs = require("node:fs");
-  const [p, uuid, url, botUser] = process.argv.slice(1);
-  const text = fs.readFileSync(p, "utf8")
+  const [p, uuid, url, botUser, inviteOnly] = process.argv.slice(1);
+  let text = fs.readFileSync(p, "utf8")
     .replace("<YOUR_D1_DATABASE_UUID>", uuid)
     .replace("https://<YOUR_WORKER_DOMAIN>", url)
     .replace("<YOUR_BOT_USERNAME>", (botUser || "").replace(/^@/, ""));
+  if (inviteOnly === "true" || inviteOnly === "false") {
+    text = text.replace(/^INVITE_ONLY_MODE\s*=\s*"[^"]*"/m, `INVITE_ONLY_MODE = "${inviteOnly}"`);
+  }
   fs.writeFileSync(p, text, "utf8");
-' "$API_DIR/wrangler.toml" "$D1_DATABASE_ID" "$MINIAPP_URL" "${TELEGRAM_BOT_USERNAME:-}"
+' "$API_DIR/wrangler.toml" "$D1_DATABASE_ID" "$MINIAPP_URL" "${TELEGRAM_BOT_USERNAME:-}" "${INVITE_ONLY_MODE:-}"
 
 cd "$ROOT_DIR"
 npm run build:miniapp
@@ -35,3 +38,7 @@ if [[ "${APPLY_MIGRATIONS:-false}" == "true" ]]; then
 fi
 
 npx --yes wrangler deploy --config "$API_DIR/wrangler.toml"
+
+if [[ -n "${ADMIN_TELEGRAM_USER_IDS:-}" ]]; then
+  printf '%s' "$ADMIN_TELEGRAM_USER_IDS" | npx --yes wrangler secret put ADMIN_TELEGRAM_USER_IDS --config "$API_DIR/wrangler.toml" >/dev/null
+fi

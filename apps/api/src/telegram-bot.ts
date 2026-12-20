@@ -325,6 +325,44 @@ export async function handleTelegramUpdate(params: {
       await tg.sendMessage(chatId, removed ? `Unbanned user ${targetHash.slice(0, 10)}….` : 'User was not banned.');
       return { ok: true, action: 'admin_user_unbanned' };
     }
+
+    if (cmd === '/admin_invite') {
+      const parts = cmdArgs.split(/\s+/).filter(Boolean);
+      let maxUses = 10;
+      let customCode: string | undefined;
+      if (parts.length >= 1) {
+        if (/^\d+$/.test(parts[0]!)) {
+          maxUses = Math.max(1, Math.min(1000, Number(parts[0])));
+          customCode = parts[1];
+        } else {
+          customCode = parts[0];
+          if (parts[1] && /^\d+$/.test(parts[1])) {
+            maxUses = Math.max(1, Math.min(1000, Number(parts[1])));
+          }
+        }
+      }
+      try {
+        const invite = await repo.createAdminInvite({
+          maxUses,
+          customCode,
+          note: `tg_admin:${tgHash.slice(0, 8)}`,
+          nowIso,
+        });
+        const deepLink = buildInviteDeepLink(env.TELEGRAM_BOT_USERNAME, invite.code);
+        const lines = [
+          `Admin invite created: ${invite.code} (uses: 0/${invite.maxUses})`,
+          ...(deepLink ? [`Link: ${deepLink}`] : []),
+        ];
+        await tg.sendMessage(chatId, lines.join('\n'));
+        return { ok: true, action: 'admin_invite_created' };
+      } catch {
+        await tg.sendMessage(
+          chatId,
+          'Could not create invite (code may already exist). Try another code or run /admin_invite <maxUses>.'
+        );
+        return { ok: true, action: 'admin_invite_error' };
+      }
+    }
   }
 
   // Enforce admin ban BEFORE any bot command or AI call
