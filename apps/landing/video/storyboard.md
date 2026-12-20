@@ -17,7 +17,7 @@
 | **S3 — Passive Closet** | `0:16–0:25` | Full-bleed clean UI cut of Sprezzo Mini App (`Tailor's Ledger`) extracting `JCKT-001` & `PANT-001`; thumb taps `✓ Confirm`. | `PASSIVE CLOSET · 1-TAP` | Prove zero-chore closet creation and zero purchase pushing. |
 | **S4 — Tier 0 Utility** | `0:25–0:33` | 3 crisp ledger cards fanning left-to-right: `/outfit`, `/capsule 3`, `/digest` highlighting underworn gems. | `TIER 0 · $0 FROM YOUR REAL CLOSET` | Demonstrate long-term daily & travel utility. |
 | **S5 — Privacy Proof** | `0:33–0:40` | Minimalist architectural diagram on `#fbf8f2`: binary EXIF/GPS strip → isolated tenant vault → 1-click `/delete_me`. | `ZERO-EXIF · NO FACE ID · MIT OPEN SOURCE` | Eliminate privacy objections upfront. |
-| **S6 — Invitation CTA** | `0:40–0:45` | Return to host for final calm beat; dissolve to parchment end-card with Sprezzo mark and `sprezzo.style`. | `sprezzo.style` + localized waitlist CTA | Drive private preview waitlist signups. |
+| **S6 — Invitation CTA** | `0:40–0:45` | Return to host for final calm beat; dissolve to parchment end-card with Sprezzo mark and `sprezzo.app`. | `sprezzo.app` + localized waitlist CTA | Drive private preview waitlist signups. |
 
 ## External Render Prompts (HeyGen / Synthesia / Google Veo)
 

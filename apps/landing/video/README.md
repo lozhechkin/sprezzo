@@ -1,6 +1,6 @@
 # Sprezzo 3-Language AI-Avatar Promo Video Package (EN / RU / DE)
 
-This directory contains the reproducible production spec, localized voiceover scripts, storyboard, and publishing workflow for the three localized promo videos embedded on `sprezzo.style`.
+This directory contains the reproducible production spec, localized voiceover scripts, storyboard, and publishing workflow for the three localized promo videos embedded on `sprezzo.app`.
 
 ## Files
 - [`spec.json`](spec.json) — Machine-readable source of truth for all 3 locales (`en`, `ru`, `de`), scene timecodes, voice/avatar directions, and subtitle lines. The landing build script (`apps/landing/scripts/build.mjs`) compiles `spec.json` directly into WebVTT caption tracks (`dist/assets/videos/sprezzo-promo-{en,ru,de}.vtt`) and interactive storyboard fallback cards.

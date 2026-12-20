@@ -1,5 +1,5 @@
 # Copy to apps/landing/wrangler.toml (gitignored) and fill in your isolated Cloudflare Pages D1 ID.
-# Zero Blast-Radius Firewall: sprezzo.style deploys strictly per-repo-isolated on Cloudflare Pages.
+# Zero Blast-Radius Firewall: sprezzo.app deploys strictly per-repo-isolated on Cloudflare Pages.
 name = "sprezzo-landing"
 compatibility_date = "2026-01-01"
 pages_build_output_dir = "dist"

@@ -1,4 +1,4 @@
--- Isolated Cloudflare D1 schema for sprezzo.style Private Preview Waitlist
+-- Isolated Cloudflare D1 schema for sprezzo.app Private Preview Waitlist
 -- Zero PII beyond explicitly submitted waitlist email; IP addresses are never stored raw (SHA-256 hash only).
 
 CREATE TABLE IF NOT EXISTS waitlist_signups (

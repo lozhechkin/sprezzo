@@ -32,6 +32,6 @@
 *On-screen:* `Zero-EXIF · No Face ID · 1-Click Delete`
 
 ### S6 (`0:40–0:45`) — Private Preview CTA
-> Sprezzo is in private preview by invitation. Join the waitlist at sprezzo.style.
+> Sprezzo is in private preview by invitation. Join the waitlist at sprezzo.app.
 
-*On-screen:* `sprezzo.style — Request Private Preview Access`
+*On-screen:* `sprezzo.app — Request Private Preview Access`

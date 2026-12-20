@@ -2,7 +2,7 @@
   "en": {
     "lang": "en",
     "path": "/",
-    "canonical": "https://sprezzo.style/",
+    "canonical": "https://sprezzo.app/",
     "title": "Sprezzo — Honest AI Stylist & Passive Wardrobe (Private Preview)",
     "description": "Send one morning mirror selfie in Telegram for an honest 4-line Critique 2.0 and a passive digital closet. Zero questionnaires, zero flattery, zero facial recognition. Private preview by invitation.",
     "nav": {
@@ -114,7 +114,7 @@
       }
     },
     "footer": {
-      "tagline": "Sprezzo · Honest AI Stylist & Passive Wardrobe · sprezzo.style",
+      "tagline": "Sprezzo · Honest AI Stylist & Passive Wardrobe · sprezzo.app",
       "github": "Open Source (MIT)",
       "legal": "EULA & Privacy built into Bot / Mini App"
     }
@@ -122,7 +122,7 @@
   "ru": {
     "lang": "ru",
     "path": "/ru/",
-    "canonical": "https://sprezzo.style/ru/",
+    "canonical": "https://sprezzo.app/ru/",
     "title": "Sprezzo — Честный AI-стилист и пассивный гардероб (Закрытое превью)",
     "description": "Пришли одно утреннее селфи в Telegram — получи честный разбор «Критика 2.0» и пассивный шкаф без анкет, без лести и без распознавания лиц. Закрытое превью по приглашениям.",
     "nav": {
@@ -234,7 +234,7 @@
       }
     },
     "footer": {
-      "tagline": "Sprezzo · Честный AI-стилист и пассивный гардероб · sprezzo.style",
+      "tagline": "Sprezzo · Честный AI-стилист и пассивный гардероб · sprezzo.app",
       "github": "Исходный код (MIT)",
       "legal": "EULA и Политика конфиденциальности встроены в Бот и Mini App"
     }
@@ -242,7 +242,7 @@
   "de": {
     "lang": "de",
     "path": "/de/",
-    "canonical": "https://sprezzo.style/de/",
+    "canonical": "https://sprezzo.app/de/",
     "title": "Sprezzo — Ehrlicher KI-Stylist & Passiver Kleiderschrank (Private Preview)",
     "description": "Ein Morgen-Selfie in Telegram genügt für eine ehrliche 4-Zeilen-Kritik 2.0 und einen passiven Kleiderschrank. Keine Fragebögen, keine Schmeichelei, keine Gesichtserkennung. Private Preview auf Einladung.",
     "nav": {
@@ -354,7 +354,7 @@
       }
     },
     "footer": {
-      "tagline": "Sprezzo · Ehrlicher KI-Stylist & Passiver Kleiderschrank · sprezzo.style",
+      "tagline": "Sprezzo · Ehrlicher KI-Stylist & Passiver Kleiderschrank · sprezzo.app",
       "github": "Open Source (MIT)",
       "legal": "EULA & Datenschutz direkt in Bot & Mini App"
     }

@@ -1,6 +1,6 @@
 {
   "project": "Sprezzo",
-  "domain": "sprezzo.style",
+  "domain": "sprezzo.app",
   "version": "1.0.0",
   "durationSeconds": 45,
   "aspectRatios": ["16:9", "9:16"],
@@ -68,9 +68,9 @@
           "id": "S6",
           "start": "00:40.000",
           "end": "00:45.000",
-          "visual": "Return to host; gentle fade to parchment end-card with Sprezzo wordmark and sprezzo.style.",
-          "onScreenText": "sprezzo.style — Request Private Preview Access",
-          "voiceover": "Sprezzo is in private preview by invitation. Join the waitlist at sprezzo.style."
+          "visual": "Return to host; gentle fade to parchment end-card with Sprezzo wordmark and sprezzo.app.",
+          "onScreenText": "sprezzo.app — Request Private Preview Access",
+          "voiceover": "Sprezzo is in private preview by invitation. Join the waitlist at sprezzo.app."
         }
       ]
     },
@@ -126,9 +126,9 @@
           "id": "S6",
           "start": "00:40.000",
           "end": "00:45.000",
-          "visual": "Возврат к ведущему; финальная карточка в цвете пергамента с логотипом Sprezzo и адресом sprezzo.style.",
-          "onScreenText": "sprezzo.style — Запросить приглашение",
-          "voiceover": "Сейчас Sprezzo открыт в закрытом превью по приглашениям. Оставь почту в листе ожидания на sprezzo.style."
+          "visual": "Возврат к ведущему; финальная карточка в цвете пергамента с логотипом Sprezzo и адресом sprezzo.app.",
+          "onScreenText": "sprezzo.app — Запросить приглашение",
+          "voiceover": "Сейчас Sprezzo открыт в закрытом превью по приглашениям. Оставь почту в листе ожидания на sprezzo.app."
         }
       ]
     },
@@ -184,9 +184,9 @@
           "id": "S6",
           "start": "00:40.000",
           "end": "00:45.000",
-          "visual": "Rückkehr zum Host; ruhige Endkarte auf Pergamentton mit Sprezzo-Wortmarke und sprezzo.style.",
-          "onScreenText": "sprezzo.style — Private-Preview-Zugang anfragen",
-          "voiceover": "Sprezzo läuft im geschlossenen Private Preview auf Einladung. Trag dich jetzt auf der Warteliste unter sprezzo.style ein."
+          "visual": "Rückkehr zum Host; ruhige Endkarte auf Pergamentton mit Sprezzo-Wortmarke und sprezzo.app.",
+          "onScreenText": "sprezzo.app — Private-Preview-Zugang anfragen",
+          "voiceover": "Sprezzo läuft im geschlossenen Private Preview auf Einladung. Trag dich jetzt auf der Warteliste unter sprezzo.app ein."
         }
       ]
     }

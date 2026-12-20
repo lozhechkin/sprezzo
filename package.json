@@ -14,6 +14,7 @@
     "build:miniapp": "npm --workspace @sprezzo/miniapp run build",
     "build:landing": "npm --workspace @sprezzo/landing run build",
     "deploy:cf": "bash scripts/ci-deploy.sh",
+    "deploy:landing": "bash scripts/ci-deploy-landing.sh",
     "check": "npm run typecheck && npm run test && npm run build:miniapp && npm run build:landing"
   },
   "devDependencies": {

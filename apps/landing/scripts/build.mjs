@@ -37,10 +37,10 @@ function buildPosterSvg(localeKey, localeCopy, videoLocale) {
         : '45s · AI-Avatar Walkthrough · Critique 2.0 + Passive Closet';
   const badge =
     localeKey === 'ru'
-      ? 'ЗАКРЫТОЕ ПРЕВЬЮ · SPREZZO.STYLE'
+      ? 'ЗАКРЫТОЕ ПРЕВЬЮ · SPREZZO.APP'
       : localeKey === 'de'
-        ? 'PRIVATE PREVIEW · SPREZZO.STYLE'
-        : 'PRIVATE PREVIEW · SPREZZO.STYLE';
+        ? 'PRIVATE PREVIEW · SPREZZO.APP'
+        : 'PRIVATE PREVIEW · SPREZZO.APP';
   const headline = videoLocale.scenes[0]?.onScreenText || 'Sprezzo';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="${esc(localeCopy.video.h2)}">
@@ -67,7 +67,7 @@ function buildPosterSvg(localeKey, localeCopy, videoLocale) {
     <line x1="24" y1="214" x2="336" y2="214" stroke="#362e26" stroke-width="1" />
     <text x="24" y="256" fill="#f1e9dc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="600">Zero-EXIF · No Face ID</text>
     <text x="24" y="290" fill="#b09f8c" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16">Tier 0 ($0): /outfit · /capsule</text>
-    <text x="24" y="324" fill="#d9a738" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">sprezzo.style</text>
+    <text x="24" y="324" fill="#d9a738" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">sprezzo.app</text>
   </g>
 </svg>
 `;
@@ -83,7 +83,7 @@ function buildOgSvg() {
   <text x="84" y="275" fill="#2c221b" font-family="Georgia, 'Times New Roman', serif" font-size="78" font-weight="700">Sprezzo</text>
   <text x="84" y="352" fill="#2c221b" font-family="Georgia, 'Times New Roman', serif" font-size="38">Honest AI Stylist &amp; Passive Wardrobe</text>
   <text x="84" y="418" fill="#6c5b4d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="25">One morning mirror selfie · Critique 2.0 · Zero-EXIF · Zero Face ID · MIT Open Source</text>
-  <text x="84" y="528" fill="#b58214" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="24" font-weight="700">sprezzo.style · EN / RU / DE</text>
+  <text x="84" y="528" fill="#b58214" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="24" font-weight="700">sprezzo.app · EN / RU / DE</text>
 </svg>
 `;
 }
@@ -162,16 +162,16 @@ function renderHtml(copy, videoLocale, hasMp4) {
     <title>${esc(copy.title)}</title>
     <meta name="description" content="${esc(copy.description)}" />
     <link rel="canonical" href="${esc(copy.canonical)}" />
-    <link rel="alternate" hreflang="en" href="https://sprezzo.style/" />
-    <link rel="alternate" hreflang="ru" href="https://sprezzo.style/ru/" />
-    <link rel="alternate" hreflang="de" href="https://sprezzo.style/de/" />
-    <link rel="alternate" hreflang="x-default" href="https://sprezzo.style/" />
+    <link rel="alternate" hreflang="en" href="https://sprezzo.app/" />
+    <link rel="alternate" hreflang="ru" href="https://sprezzo.app/ru/" />
+    <link rel="alternate" hreflang="de" href="https://sprezzo.app/de/" />
+    <link rel="alternate" hreflang="x-default" href="https://sprezzo.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Sprezzo" />
     <meta property="og:title" content="${esc(copy.title)}" />
     <meta property="og:description" content="${esc(copy.description)}" />
     <meta property="og:url" content="${esc(copy.canonical)}" />
-    <meta property="og:image" content="https://sprezzo.style/assets/og-sprezzo.svg" />
+    <meta property="og:image" content="https://sprezzo.app/assets/og-sprezzo.svg" />
     <link rel="icon" type="image/svg+xml" href="/assets/brand-mark.svg" />
     <link rel="stylesheet" href="/assets/styles.css" />
   </head>
@@ -409,7 +409,7 @@ export function buildLanding() {
   // Emit reproducible SHA-256 build manifest
   const builtFiles = collectFiles(distDir).sort();
   const manifest = {
-    site: 'sprezzo.style',
+    site: 'sprezzo.app',
     locales: ['en', 'ru', 'de'],
     files: Object.fromEntries(
       builtFiles.map((filePath) => {
@@ -425,5 +425,5 @@ export function buildLanding() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const manifest = buildLanding();
-  console.log(`Built sprezzo.style static landing (${Object.keys(manifest.files).length} files) -> ${distDir}`);
+  console.log(`Built sprezzo.app static landing (${Object.keys(manifest.files).length} files) -> ${distDir}`);
 }
