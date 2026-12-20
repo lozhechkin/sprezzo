@@ -743,4 +743,75 @@ describe('RU/EN/DE i18n, Referral Invite Graph, Legal Consent Gate, Admin Bans &
     expect(okLimJson.limits.dailySpendLimitUsd).toBe(0.75);
     expect(okLimJson.limits.monthlyTokenLimit).toBeNull();
   });
+
+  it('allows ADMIN_TELEGRAM_USER_IDS to mint multi-use invites via /admin_invite inside Telegram (and blocks non-admins)', async () => {
+    const db = createSqliteD1();
+    const media = createInMemoryR2();
+    const repo = new TenantScopedRepo(db);
+    const gateway = new ProductAIGateway(new MockModelProvider(), repo);
+    const env = makeEnv(db, media, {
+      INVITE_ONLY_MODE: 'true',
+      ADMIN_TELEGRAM_USER_IDS: '9001',
+      TELEGRAM_BOT_USERNAME: 'SpezzoBot',
+    });
+    const sent: string[] = [];
+    const tg: TelegramClient = {
+      async sendMessage(_chatId, text) {
+        sent.push(text);
+      },
+      async answerCallbackQuery() {},
+      async downloadPhotoBytes() {
+        return new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+      },
+    };
+
+    // Non-admin attempting /admin_invite must NOT mint an invite
+    const nonAdmin = await handleTelegramUpdate({
+      update: { update_id: 1, message: { message_id: 1, from: { id: 9002 }, chat: { id: 9002 }, text: '/admin_invite 20 HACK' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
+    expect(nonAdmin.action).not.toBe('admin_invite_created');
+
+    // Admin mints 15-use custom code FRIENDS-1 and gets clickable deep-link
+    const adminRes = await handleTelegramUpdate({
+      update: { update_id: 2, message: { message_id: 2, from: { id: 9001 }, chat: { id: 9001 }, text: '/admin_invite 15 FRIENDS-1' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
+    expect(adminRes.action).toBe('admin_invite_created');
+    expect(sent[sent.length - 1]).toContain('FRIENDS-1');
+    expect(sent[sent.length - 1]).toContain('0/15');
+    expect(sent[sent.length - 1]).toContain('https://t.me/SpezzoBot?start=FRIENDS-1');
+
+    // Duplicate custom code returns friendly error instead of throwing
+    const dupRes = await handleTelegramUpdate({
+      update: { update_id: 3, message: { message_id: 3, from: { id: 9001 }, chat: { id: 9001 }, text: '/admin_invite 5 FRIENDS-1' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
+    expect(dupRes.action).toBe('admin_invite_error');
+
+    // Friend redeems the admin-minted invite via /start FRIENDS-1
+    const friendStart = await handleTelegramUpdate({
+      update: { update_id: 4, message: { message_id: 4, from: { id: 9003, language_code: 'ru' }, chat: { id: 9003 }, text: '/start FRIENDS-1' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+    });
+    expect(friendStart.action).toBe('start');
+    const friendTenant = await repo.getOrCreateTenantByHash(await sha256Hex('tg:9003'));
+    expect(friendTenant.tenant.inviteCodeUsed).toBe('FRIENDS-1');
+  });
 });
