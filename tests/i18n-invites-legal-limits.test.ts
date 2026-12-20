@@ -748,19 +748,22 @@ describe('RU/EN/DE i18n, Referral Invite Graph, Legal Consent Gate, Admin Bans &
     const db = createSqliteD1();
     const media = createInMemoryR2();
     const repo = new TenantScopedRepo(db);
-    const gateway = new ProductAIGateway(repo, {
-      tier1Provider: new MockModelProvider(),
-      tier2Provider: new MockModelProvider(),
-      workingMonthlyCapUsd: 300,
-      maxSessionCostUsd: 0.05,
-    });
+    const gateway = new ProductAIGateway(new MockModelProvider(), repo);
     const env = makeEnv(db, media, {
       INVITE_ONLY_MODE: 'true',
       ADMIN_TELEGRAM_USER_IDS: '9001',
       TELEGRAM_BOT_USERNAME: 'SpezzoBot',
     });
     const sent: string[] = [];
-    const tg = makeFakeTg(sent);
+    const tg: TelegramClient = {
+      async sendMessage(_chatId, text) {
+        sent.push(text);
+      },
+      async answerCallbackQuery() {},
+      async downloadPhotoBytes() {
+        return new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+      },
+    };
 
     // Non-admin attempting /admin_invite must NOT mint an invite
     const nonAdmin = await handleTelegramUpdate({
