@@ -810,7 +810,7 @@ describe('RU/EN/DE i18n, Referral Invite Graph, Legal Consent Gate, Admin Bans &
       media,
       tg,
     });
-    expect(friendStart.action).toBe('onboarding_started');
+    expect(friendStart.action).toBe('start');
     const friendTenant = await repo.getOrCreateTenantByHash(await sha256Hex('tg:9003'));
     expect(friendTenant.tenant.inviteCodeUsed).toBe('FRIENDS-1');
   });
