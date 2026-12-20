@@ -1,0 +1,41 @@
+name: Deploy Promo Landing (sprezzo.style — Isolated Cloudflare Pages)
+
+# Zero Blast-Radius Firewall:
+# Deploys strictly via this repository's isolated main-only `production` GitHub Environment.
+# Never shares credentials or pipelines with external/central deploy hubs.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/landing/**'
+      - '.github/workflows/deploy-landing.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy-landing:
+    runs-on: ubuntu-latest
+    environment: production
+    if: ${{ github.ref == 'refs/heads/main' && vars.SPREZZO_LANDING_DEPLOY_ENABLED == 'true' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build multilingual static landing (EN / RU / DE)
+        run: npm run build:landing
+
+      - name: Deploy static site + Pages Functions to Cloudflare Pages
+        working-directory: apps/landing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler@4 pages deploy dist --project-name="${{ vars.SPREZZO_PAGES_PROJECT || 'sprezzo-landing' }}" --branch=main

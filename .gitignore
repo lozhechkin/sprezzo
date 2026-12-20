@@ -5,6 +5,7 @@ dist/
 .env
 .env.*
 apps/api/wrangler.toml
+apps/landing/wrangler.toml
 *.local.toml
 coverage/
 .DS_Store

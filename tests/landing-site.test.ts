@@ -1,0 +1,284 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { SqlDatabase, SqlStatement } from '@sprezzo/domain';
+import { handleWaitlistRequest } from '../apps/landing/functions/api/waitlist.js';
+import { buildLanding } from '../apps/landing/scripts/build.mjs';
+
+function createWaitlistD1(): SqlDatabase {
+  const sqlite = new DatabaseSync(':memory:');
+  const sql = readFileSync(resolve(process.cwd(), 'apps/landing/migrations/0001_waitlist.sql'), 'utf-8');
+  sqlite.exec(sql);
+
+  return {
+    prepare(query: string): SqlStatement {
+      let bound: unknown[] = [];
+      const stmt: SqlStatement = {
+        bind(...values: unknown[]) {
+          bound = values;
+          return stmt;
+        },
+        async first<T = Record<string, unknown>>(): Promise<T | null> {
+          const row = sqlite.prepare(query).get(...(bound as never[]));
+          return (row as T | undefined) ?? null;
+        },
+        async all<T = Record<string, unknown>>(): Promise<{ results: T[] }> {
+          const rows = sqlite.prepare(query).all(...(bound as never[]));
+          return { results: rows as T[] };
+        },
+        async run(): Promise<{ success: boolean }> {
+          const res = sqlite.prepare(query).run(...(bound as never[])) as { changes?: number | bigint };
+          return { success: true, meta: { changes: Number(res?.changes ?? 0) } } as { success: boolean };
+        },
+      };
+      return stmt;
+    },
+  };
+}
+
+describe('Promo Landing (sprezzo.style · EN / RU / DE), Strict CSP, Video Spec & Isolated Waitlist Function', () => {
+  it('builds multilingual static site with hreflang/x-default, compact switcher, strict CSP _headers, SEO files, and WebVTT captions', () => {
+    const manifest = buildLanding();
+    const distRoot = resolve(process.cwd(), 'apps/landing/dist');
+
+    // Verify key static files exist in manifest
+    const expectedFiles = [
+      'index.html',
+      'ru/index.html',
+      'de/index.html',
+      '_headers',
+      'robots.txt',
+      'sitemap.xml',
+      'assets/styles.css',
+      'assets/app.js',
+      'assets/brand-mark.svg',
+      'assets/og-sprezzo.svg',
+      'assets/video-poster-en.svg',
+      'assets/video-poster-ru.svg',
+      'assets/video-poster-de.svg',
+      'assets/videos/sprezzo-promo-en.vtt',
+      'assets/videos/sprezzo-promo-ru.vtt',
+      'assets/videos/sprezzo-promo-de.vtt',
+    ];
+    for (const rel of expectedFiles) {
+      expect(manifest.files[rel]).toBeDefined();
+      expect(existsSync(resolve(distRoot, rel))).toBe(true);
+    }
+
+    // Verify all 3 localized HTML pages
+    const pageSpecs = [
+      { lang: 'en', rel: 'index.html', canonical: 'https://sprezzo.style/' },
+      { lang: 'ru', rel: 'ru/index.html', canonical: 'https://sprezzo.style/ru/' },
+      { lang: 'de', rel: 'de/index.html', canonical: 'https://sprezzo.style/de/' },
+    ];
+
+    for (const spec of pageSpecs) {
+      const html = readFileSync(resolve(distRoot, spec.rel), 'utf-8');
+      expect(html).toContain(`<html lang="${spec.lang}">`);
+      expect(html).toContain(`<link rel="canonical" href="${spec.canonical}" />`);
+      expect(html).toContain('<link rel="alternate" hreflang="en" href="https://sprezzo.style/" />');
+      expect(html).toContain('<link rel="alternate" hreflang="ru" href="https://sprezzo.style/ru/" />');
+      expect(html).toContain('<link rel="alternate" hreflang="de" href="https://sprezzo.style/de/" />');
+      expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://sprezzo.style/" />');
+      expect(html).toContain(`data-video-slot="${spec.lang}"`);
+      expect(html).toContain(`data-waitlist-form`);
+      expect(html).toContain(`data-locale="${spec.lang}"`);
+
+      // Strict CSP hygiene: ZERO inline scripts and ZERO inline style attributes
+      expect(html).not.toMatch(/<script(?![^>]*\bsrc=)/i);
+      expect(html).not.toMatch(/\sstyle="/i);
+
+      // Public boundary hygiene: zero local filesystem paths, personal emails, or secret-like tokens
+      expect(html).not.toMatch(/\/home\/|\/Users\/|@gmail\.com|sk-[A-Za-z0-9]{10,}|AIza[A-Za-z0-9_-]{10,}/i);
+    }
+
+    // Verify strict CSP & security headers in _headers
+    const headers = readFileSync(resolve(distRoot, '_headers'), 'utf-8');
+    expect(headers).toContain("Content-Security-Policy: default-src 'self'");
+    expect(headers).toContain("script-src 'self'");
+    expect(headers).toContain("object-src 'none'");
+    expect(headers).toContain("frame-ancestors 'none'");
+    expect(headers).toContain('X-Content-Type-Options: nosniff');
+    expect(headers).toContain('X-Frame-Options: DENY');
+
+    // Verify robots.txt & sitemap.xml
+    const robots = readFileSync(resolve(distRoot, 'robots.txt'), 'utf-8');
+    expect(robots).toContain('Sitemap: https://sprezzo.style/sitemap.xml');
+
+    const sitemap = readFileSync(resolve(distRoot, 'sitemap.xml'), 'utf-8');
+    expect(sitemap).toContain('https://sprezzo.style/');
+    expect(sitemap).toContain('https://sprezzo.style/ru/');
+    expect(sitemap).toContain('https://sprezzo.style/de/');
+    expect(sitemap).toContain('hreflang="x-default"');
+
+    // Verify generated WebVTT captions & 3-language video production spec
+    const videoSpec = JSON.parse(readFileSync(resolve(process.cwd(), 'apps/landing/video/spec.json'), 'utf-8')) as {
+      durationSeconds: number;
+      locales: Record<string, { voiceProfile: string; avatarPrompt: string; scenes: Array<{ id: string; voiceover: string }> }>;
+    };
+    expect(videoSpec.durationSeconds).toBe(45);
+    for (const loc of ['en', 'ru', 'de']) {
+      expect(videoSpec.locales[loc]!.scenes.length).toBe(6);
+      expect(videoSpec.locales[loc]!.avatarPrompt.length).toBeGreaterThan(40);
+      expect(existsSync(resolve(process.cwd(), `apps/landing/video/scripts/${loc}.md`))).toBe(true);
+
+      const vtt = readFileSync(resolve(distRoot, `assets/videos/sprezzo-promo-${loc}.vtt`), 'utf-8');
+      expect(vtt.startsWith('WEBVTT')).toBe(true);
+      expect(vtt).toContain('00:00.000 --> 00:07.000');
+      expect(vtt).toContain('00:40.000 --> 00:45.000');
+    }
+  });
+
+  it('handles isolated /api/waitlist signups with email validation, dedup, honeypot drop, IP hashing & hourly rate-limit', async () => {
+    const db = createWaitlistD1();
+    const env = { WAITLIST_DB: db, WAITLIST_MAX_PER_IP_HOUR: '2' };
+    const nowIso = '2026-12-20T10:15:00.000Z';
+
+    // 1) Method guard & Content-Type guard
+    const getRes = await handleWaitlistRequest(new Request('https://sprezzo.style/api/waitlist', { method: 'GET' }), env, nowIso);
+    expect(getRes.status).toBe(405);
+
+    const badCtRes = await handleWaitlistRequest(
+      new Request('https://sprezzo.style/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ email: 'plain@example.com' }),
+      }),
+      env,
+      nowIso
+    );
+    expect(badCtRes.status).toBe(415);
+
+    // 1b) Non-object JSON payloads (null / array) rejected with 400 invalid_json
+    for (const rawPayload of ['null', '[]', '"str"']) {
+      const nonObjRes = await handleWaitlistRequest(
+        new Request('https://sprezzo.style/api/waitlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+          body: rawPayload,
+        }),
+        env,
+        nowIso
+      );
+      expect(nonObjRes.status).toBe(400);
+      expect(((await nonObjRes.json()) as { error: string }).error).toBe('invalid_json');
+    }
+
+    // 2) Invalid email rejected
+    const badRes = await handleWaitlistRequest(
+      new Request('https://sprezzo.style/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+        body: JSON.stringify({ email: 'not-an-email', locale: 'de' }),
+      }),
+      env,
+      nowIso
+    );
+    expect(badRes.status).toBe(400);
+
+    // 3) Honeypot bot silently accepted with 200 and ZERO DB writes
+    const botRes = await handleWaitlistRequest(
+      new Request('https://sprezzo.style/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+        body: JSON.stringify({ email: 'bot@example.com', locale: 'en', website: 'https://spam.example' }),
+      }),
+      env,
+      nowIso
+    );
+    expect(botRes.status).toBe(200);
+    const afterBot = await db.prepare('SELECT COUNT(*) as cnt FROM waitlist_signups').first<{ cnt: number }>();
+    expect(afterBot?.cnt).toBe(0);
+
+    // 4) Valid signup persists normalized email + hashed IP (never raw IP!)
+    const okRes = await handleWaitlistRequest(
+      new Request('https://sprezzo.style/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+        body: JSON.stringify({ email: 'Alice@Example.COM', locale: 'de', referralSource: 'github' }),
+      }),
+      env,
+      nowIso
+    );
+    expect(okRes.status).toBe(201);
+    const okJson = (await okRes.json()) as { ok: boolean; status: string; locale: string };
+    expect(okJson).toEqual({ ok: true, status: 'joined', locale: 'de' });
+
+    const stored = await db
+      .prepare('SELECT email, locale, ip_hash FROM waitlist_signups WHERE email = ?')
+      .bind('alice@example.com')
+      .first<{ email: string; locale: string; ip_hash: string }>();
+    expect(stored?.email).toBe('alice@example.com');
+    expect(stored?.locale).toBe('de');
+    expect(stored?.ip_hash).not.toContain('203.0.113.10');
+    expect(stored?.ip_hash.length).toBe(64);
+
+    // 5) Duplicate email returns idempotent 200 already_joined
+    const dupRes = await handleWaitlistRequest(
+      new Request('https://sprezzo.style/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+        body: JSON.stringify({ email: 'alice@example.com', locale: 'de' }),
+      }),
+      env,
+      nowIso
+    );
+    expect(dupRes.status).toBe(200);
+    expect(((await dupRes.json()) as { status: string }).status).toBe('already_joined');
+
+    // 6) Per-IP hourly anti-spam cap (2/hour): 2nd unique signup succeeds, 3rd returns 429
+    const secondOk = await handleWaitlistRequest(
+      new Request('https://sprezzo.style/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+        body: JSON.stringify({ email: 'bob@example.com', locale: 'ru' }),
+      }),
+      env,
+      nowIso
+    );
+    expect(secondOk.status).toBe(201);
+
+    const thirdRateLimited = await handleWaitlistRequest(
+      new Request('https://sprezzo.style/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+        body: JSON.stringify({ email: 'carol@example.com', locale: 'en' }),
+      }),
+      env,
+      nowIso
+    );
+    expect(thirdRateLimited.status).toBe(429);
+
+    // 7) Non-numeric WAITLIST_MAX_PER_IP_HOUR falls back to safe default (5/hr) instead of disabling rate-limit
+    const badEnv = { WAITLIST_DB: db, WAITLIST_MAX_PER_IP_HOUR: 'not-a-number' };
+    for (let i = 1; i <= 5; i++) {
+      const r = await handleWaitlistRequest(
+        new Request('https://sprezzo.style/api/waitlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.99' },
+          body: JSON.stringify({ email: `u${i}@example.com`, locale: 'en' }),
+        }),
+        badEnv,
+        nowIso
+      );
+      expect(r.status).toBe(201);
+    }
+    const sixth = await handleWaitlistRequest(
+      new Request('https://sprezzo.style/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.99' },
+        body: JSON.stringify({ email: 'u6@example.com', locale: 'en' }),
+      }),
+      badEnv,
+      nowIso
+    );
+    expect(sixth.status).toBe(429);
+
+    // 8) Verify isolated Pages deploy workflow enforces main ref & apps/landing working-directory for Pages Functions discovery
+    const wf = readFileSync(resolve(process.cwd(), '.github/workflows/deploy-landing.yml'), 'utf-8');
+    expect(wf).toContain("github.ref == 'refs/heads/main'");
+    expect(wf).toContain('working-directory: apps/landing');
+    expect(wf).toContain('wrangler@4 pages deploy dist');
+  });
+});
