@@ -21,6 +21,7 @@ jobs:
   deploy-landing:
     runs-on: ubuntu-latest
     environment: production
+    if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
     steps:

@@ -275,10 +275,14 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
     );
     expect(sixth.status).toBe(429);
 
-    // 8) Verify isolated Pages deploy workflow enforces main ref & apps/landing working-directory for Pages Functions discovery
+    // 8) Verify isolated Pages deploy workflow & script enforce main ref, production env & apps/landing cwd for Pages Functions discovery
     const wf = readFileSync(resolve(process.cwd(), '.github/workflows/deploy-landing.yml'), 'utf-8');
     expect(wf).toContain("github.ref == 'refs/heads/main'");
-    expect(wf).toContain('working-directory: apps/landing');
-    expect(wf).toContain('wrangler@4 pages deploy dist');
+    expect(wf).toContain('environment: production');
+    expect(wf).toContain('npm run deploy:landing');
+    const deployScript = readFileSync(resolve(process.cwd(), 'scripts/ci-deploy-landing.sh'), 'utf-8');
+    expect(deployScript).toContain('cd "$LANDING_DIR"');
+    expect(deployScript).toContain('wrangler@4 pages deploy dist');
+    expect(deployScript).toContain('d1 migrations apply');
   });
 });
