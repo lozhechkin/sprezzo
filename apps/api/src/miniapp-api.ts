@@ -16,10 +16,58 @@ import { constantTimeEqual, signMediaToken, verifyMediaToken, verifyTelegramInit
 import {
   createLiveTelegramClient,
   handleTelegramUpdate,
+  isAdminTelegramUser,
   resolveTargetHash,
   type TelegramClient,
   type TelegramUpdate,
 } from './telegram-bot.js';
+
+function parseBoundedLimit(raw: string | undefined, fallback = 100, max = 500): number {
+  if (raw == null || raw.trim() === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(1, Math.min(max, Math.floor(n)));
+}
+
+function parseValidatedQuotaOverrides(
+  raw: unknown
+): { ok: true; overrides: Partial<UserQuotaOverrides> } | { ok: false; error: string } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: 'invalid_json_object' };
+  }
+  const obj = raw as Record<string, unknown>;
+  const intKeys = ['dailyRequestLimit', 'monthlyRequestLimit', 'dailyTokenLimit', 'monthlyTokenLimit'] as const;
+  const floatKeys = ['dailySpendLimitUsd', 'monthlySpendLimitUsd'] as const;
+  const overrides: Partial<UserQuotaOverrides> = {};
+
+  for (const key of intKeys) {
+    if (key in obj) {
+      const v = obj[key];
+      if (v === null) {
+        overrides[key] = null;
+      } else if (typeof v === 'number' && Number.isFinite(v) && Number.isInteger(v) && v > 0) {
+        overrides[key] = v;
+      } else {
+        return { ok: false, error: `invalid_${key}` };
+      }
+    }
+  }
+
+  for (const key of floatKeys) {
+    if (key in obj) {
+      const v = obj[key];
+      if (v === null) {
+        overrides[key] = null;
+      } else if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        overrides[key] = v;
+      } else {
+        return { ok: false, error: `invalid_${key}` };
+      }
+    }
+  }
+
+  return { ok: true, overrides };
+}
 
 export interface AppDependencies {
   repo: TenantScopedRepo;
@@ -141,14 +189,14 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
   app.get('/api/admin/referrals', async (c) => {
     if (!isAdminAuthorized(c)) return c.json({ error: 'unauthorized' }, 401);
     const { repo } = depsFactory(c.env);
-    const limit = Math.max(1, Math.min(500, Number(c.req.query('limit') ?? 100)));
+    const limit = parseBoundedLimit(c.req.query('limit'), 100, 500);
     return c.json(await repo.getReferralGraphSummary(limit));
   });
 
   app.get('/api/admin/usage', async (c) => {
     if (!isAdminAuthorized(c)) return c.json({ error: 'unauthorized' }, 401);
     const { repo } = depsFactory(c.env);
-    const limit = Math.max(1, Math.min(500, Number(c.req.query('limit') ?? 100)));
+    const limit = parseBoundedLimit(c.req.query('limit'), 100, 500);
     return c.json(await repo.getAnonymizedUsageMonitoring(new Date().toISOString(), limit));
   });
 
@@ -211,8 +259,15 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     if (!isAdminAuthorized(c)) return c.json({ error: 'unauthorized' }, 401);
     const { repo } = depsFactory(c.env);
     const targetHash = await resolveTargetHash(c.req.param('identifier'));
-    const body = (await c.req.json().catch(() => ({}))) as Partial<UserQuotaOverrides>;
-    const updated = await repo.updateTenantLimitsByHash(targetHash, body);
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ error: 'invalid_json' }, 400);
+    }
+    const parsed = parseValidatedQuotaOverrides(rawBody);
+    if (!parsed.ok) return c.json({ error: parsed.error }, 400);
+    const updated = await repo.updateTenantLimitsByHash(targetHash, parsed.overrides);
     if (!updated) return c.json({ error: 'not_found' }, 404);
     return c.json({ ok: true, limits: await repo.getTenantQuotaOverridesByHash(targetHash) });
   });
@@ -236,7 +291,7 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
         featureFlags: { source: 'miniapp', locale: tenant.locale },
       });
     }
-    return { tenant, tgHash, deps };
+    return { tenant, tgHash, tgUserId: tgUser.id, deps };
   }
 
   // 4) Authenticated Mini App REST API
@@ -291,6 +346,9 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
   app.post('/api/me/invites', async (c) => {
     const ctx = await requireMiniAppTenant(c);
     if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
+    if (c.env.INVITE_ONLY_MODE === 'true' && !ctx.tenant.inviteCodeUsed && !isAdminTelegramUser(ctx.tgUserId, c.env)) {
+      return c.json({ error: 'invite_required' }, 403);
+    }
     const circuit = await ctx.deps.gateway.getCircuitState();
     if (circuit.freezeInvites) {
       return c.json({ error: 'invites_frozen' }, 429);
@@ -416,6 +474,9 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
   app.post('/api/me/style', async (c) => {
     const ctx = await requireMiniAppTenant(c);
     if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
+    if (c.env.INVITE_ONLY_MODE === 'true' && !ctx.tenant.inviteCodeUsed && !isAdminTelegramUser(ctx.tgUserId, c.env)) {
+      return c.json({ error: 'invite_required' }, 403);
+    }
     if (c.env.REQUIRE_LEGAL_CONSENT !== 'false' && !ctx.deps.repo.hasAcceptedLegal(ctx.tenant)) {
       return c.json({ error: 'consent_required', legalVersionRequired: LEGAL_VERSION }, 403);
     }

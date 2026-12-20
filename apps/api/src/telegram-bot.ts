@@ -84,7 +84,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function isAdminTelegramUser(userId: number, env: WorkerEnv): boolean {
+export function isAdminTelegramUser(userId: number, env: WorkerEnv): boolean {
   const raw = env.ADMIN_TELEGRAM_USER_IDS?.trim();
   if (!raw) return false;
   return raw
@@ -212,6 +212,11 @@ export async function handleTelegramUpdate(params: {
     }
 
     if (data === 'invite:create') {
+      if (env.INVITE_ONLY_MODE === 'true' && !tenant.inviteCodeUsed && !isAdminTelegramUser(tgUserId, env)) {
+        await tg.answerCallbackQuery(update.callback_query.id, m.inviteRequired.slice(0, 180));
+        if (cbChatId) await tg.sendMessage(cbChatId, m.inviteRequired);
+        return { ok: true, action: 'invite_required' };
+      }
       const circuit = await gateway.getCircuitState(nowIso);
       if (circuit.freezeInvites) {
         await tg.answerCallbackQuery(update.callback_query.id, m.invitesFrozen.slice(0, 180));
@@ -461,8 +466,14 @@ export async function handleTelegramUpdate(params: {
     return { ok: true, action: 'invite_redeem_failed' };
   }
 
-  if (text === '/invite' || text === '/invite new') {
-    if (text === '/invite new') {
+  if (cmd === '/invite' && (cmdArgs === '' || cmdArgs.toLowerCase() === 'new')) {
+    const inviteBlocked =
+      env.INVITE_ONLY_MODE === 'true' && !tenant.inviteCodeUsed && !isAdminTelegramUser(msg.from.id, env);
+    if (cmdArgs.toLowerCase() === 'new') {
+      if (inviteBlocked) {
+        await tg.sendMessage(chatId, m.inviteRequired);
+        return { ok: true, action: 'invite_required' };
+      }
       const circuit = await gateway.getCircuitState(nowIso);
       if (circuit.freezeInvites) {
         await tg.sendMessage(chatId, m.invitesFrozen);
@@ -496,7 +507,7 @@ export async function handleTelegramUpdate(params: {
         referredCount: summary.referredCount,
         activeCodes,
       }),
-      summary.remainingQuota > 0
+      !inviteBlocked && summary.remainingQuota > 0
         ? { inline_keyboard: [[{ text: m.createInviteBtn, callback_data: 'invite:create' }]] }
         : undefined
     );
