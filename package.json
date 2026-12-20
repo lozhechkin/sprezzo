@@ -9,11 +9,12 @@
     "apps/*"
   ],
   "scripts": {
-    "typecheck": "tsc -p packages/domain/tsconfig.json --noEmit && tsc -p packages/prompts/tsconfig.json --noEmit && tsc -p packages/ai-gateway/tsconfig.json --noEmit && tsc -p packages/discovery/tsconfig.json --noEmit && tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/miniapp/tsconfig.json --noEmit",
+    "typecheck": "tsc -p packages/domain/tsconfig.json --noEmit && tsc -p packages/prompts/tsconfig.json --noEmit && tsc -p packages/ai-gateway/tsconfig.json --noEmit && tsc -p packages/discovery/tsconfig.json --noEmit && tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/miniapp/tsconfig.json --noEmit && tsc -p apps/landing/tsconfig.json --noEmit",
     "test": "vitest run",
     "build:miniapp": "npm --workspace @sprezzo/miniapp run build",
+    "build:landing": "npm --workspace @sprezzo/landing run build",
     "deploy:cf": "bash scripts/ci-deploy.sh",
-    "check": "npm run typecheck && npm run test && npm run build:miniapp"
+    "check": "npm run typecheck && npm run test && npm run build:miniapp && npm run build:landing"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250214.0",

@@ -1,0 +1,79 @@
+(() => {
+  // 1) Interactive storyboard scene tabs (zero inline JS; strict CSP compliant)
+  const sceneTabs = Array.from(document.querySelectorAll('[data-scene-tab]'));
+  const scenePanels = Array.from(document.querySelectorAll('[data-scene-panel]'));
+  if (sceneTabs.length > 0) {
+    sceneTabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('data-scene-tab');
+        sceneTabs.forEach((t) => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
+        scenePanels.forEach((panel) => {
+          const active = panel.getAttribute('data-scene-panel') === targetId;
+          panel.hidden = !active;
+        });
+      });
+    });
+  }
+
+  // 2) Waitlist form progressive-enhancement submission to isolated /api/waitlist
+  const form = document.querySelector('[data-waitlist-form]');
+  if (!form) return;
+
+  const statusEl = form.querySelector('[data-waitlist-status]');
+  const submitBtn = form.querySelector('button[type="submit"]');
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!statusEl || !submitBtn) return;
+
+    const emailInput = form.querySelector('input[name="email"]');
+    const noteInput = form.querySelector('input[name="referralSource"]');
+    const hpInput = form.querySelector('input[name="website"]');
+    const locale = form.getAttribute('data-locale') || 'en';
+    const email = emailInput ? emailInput.value.trim() : '';
+
+    if (!email || !email.includes('@')) {
+      statusEl.textContent = form.getAttribute('data-msg-invalid') || 'Please enter a valid email.';
+      statusEl.className = 'form-status err';
+      return;
+    }
+
+    submitBtn.disabled = true;
+    statusEl.textContent = form.getAttribute('data-msg-sending') || 'Submitting...';
+    statusEl.className = 'form-status';
+
+    try {
+      const res = await fetch('/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          locale,
+          referralSource: noteInput ? noteInput.value.trim() : '',
+          website: hpInput ? hpInput.value.trim() : '',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        statusEl.textContent =
+          data.status === 'already_joined'
+            ? form.getAttribute('data-msg-duplicate') || 'Already on the waitlist.'
+            : form.getAttribute('data-msg-success') || 'You are on the private preview waitlist.';
+        statusEl.className = 'form-status ok';
+        if (emailInput) emailInput.value = '';
+        if (noteInput) noteInput.value = '';
+      } else if (res.status === 429) {
+        statusEl.textContent = form.getAttribute('data-msg-ratelimit') || 'Too many requests. Please try again later.';
+        statusEl.className = 'form-status err';
+      } else {
+        statusEl.textContent = form.getAttribute('data-msg-error') || 'Could not save your request right now.';
+        statusEl.className = 'form-status err';
+      }
+    } catch {
+      statusEl.textContent = form.getAttribute('data-msg-error') || 'Network error. Please try again.';
+      statusEl.className = 'form-status err';
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+})();

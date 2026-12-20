@@ -1,0 +1,362 @@
+{
+  "en": {
+    "lang": "en",
+    "path": "/",
+    "canonical": "https://sprezzo.style/",
+    "title": "Sprezzo — Honest AI Stylist & Passive Wardrobe (Private Preview)",
+    "description": "Send one morning mirror selfie in Telegram for an honest 4-line Critique 2.0 and a passive digital closet. Zero questionnaires, zero flattery, zero facial recognition. Private preview by invitation.",
+    "nav": {
+      "how": "How it works",
+      "video": "45s Film",
+      "privacy": "Privacy",
+      "waitlist": "Request Invite"
+    },
+    "hero": {
+      "eyebrow": "Private Preview · By Invitation Only",
+      "h1": "An honest AI stylist built from one morning mirror selfie.",
+      "lead": "Most wardrobe apps make you photograph a hundred hangers before saying anything useful. Sprezzo gives you a direct 4-line outfit critique in Telegram and quietly builds your real closet in the background.",
+      "ctaPrimary": "Request an Invite",
+      "ctaSecondary": "Watch 45s Preview",
+      "proofs": [
+        "Zero questionnaires or manual tagging",
+        "Zero flattery & zero purchase pushing",
+        "Zero-EXIF/GPS · Zero facial recognition · MIT Open Source"
+      ]
+    },
+    "ledger": {
+      "kicker": "CRITIQUE 2.0 · LIVE SAMPLE",
+      "occasion": "office · +12°C · overcast",
+      "score": "8/10",
+      "whatWorksLabel": "What works",
+      "whatWorks": "Clean vertical line of the unstructured navy wool blazer and mid-grey flannel trousers holds balanced proportions.",
+      "constraintLabel": "Constraint [taste]",
+      "constraint": "Smooth shirt + smooth wool reads slightly flat in flat morning light.",
+      "probeLabel": "Try next (from your real closet)",
+      "probe": "Swap the poplin shirt for textured cream merino KNIT-002 to add tactile contrast without losing warmth.",
+      "chips": [
+        { "code": "JCKT-001", "label": "Navy wool blazer · ✓" },
+        { "code": "PANT-001", "label": "Grey flannel trousers · ✓" },
+        { "code": "SHOE-001", "label": "Dark brown suede loafers · 1-tap" }
+      ]
+    },
+    "how": {
+      "kicker": "How Sprezzo works",
+      "h2": "From morning mirror to working wardrobe in three quiet steps",
+      "sub": "Designed around progressive disclosure and strict FinOps discipline so everyday closet tools cost $0.",
+      "steps": [
+        {
+          "num": "01",
+          "title": "Send one full-length selfie in Telegram",
+          "body": "Add a short caption for occasion or weather. Binary EXIF and GPS metadata are stripped before storage; no facial recognition ever runs."
+        },
+        {
+          "num": "02",
+          "title": "Receive Critique 2.0 & confirm in 1 tap",
+          "body": "Get an objective 4-line breakdown—what works, the main constraint, and one actionable swap—while worn items auto-populate your Tailor's Ledger closet."
+        },
+        {
+          "num": "03",
+          "title": "Use $0 daily outfits, capsules & digests",
+          "body": "Run /outfit, /capsule, and /digest deterministically on clothes you already own. Customize tone or aesthetic ('softer tone', 'sprezzatura') in plain chat."
+        }
+      ]
+    },
+    "video": {
+      "kicker": "3-Language Promo Film · EN / RU / DE",
+      "h2": "See Sprezzo in 45 seconds",
+      "sub": "Localized English, Russian, and German AI-avatar walkthrough with accessible WebVTT captions.",
+      "statusMp4Ready": "HD 16:9 Stream Ready · WebVTT Captions Included",
+      "statusStoryboard": "Production Spec & Interactive 6-Scene Storyboard · WebVTT Captions Generated",
+      "captionTrackLabel": "English Captions",
+      "voiceLabel": "Voiceover:",
+      "visualLabel": "Shot direction:"
+    },
+    "privacy": {
+      "kicker": "Privacy & Open Architecture",
+      "h2": "Built like a private tailor's ledger, not an ad network",
+      "sub": "Every tenant is strictly isolated by tenant_id with verifiable privacy guarantees and open-source transparency.",
+      "pillars": [
+        {
+          "title": "Zero-EXIF & Anti-Biometrics",
+          "body": "JPEG EXIF and GPS coordinates are removed on the fly before writing to object storage. Layer 0 forbids comments on faces, bodies, age, or identity."
+        },
+        {
+          "title": "Zero Training on Your Photos",
+          "body": "Photos are served solely via short-TTL (≤15 min) HMAC-signed URLs and never used to train models. Admin pulse sees counts and costs only—zero photos or closet text."
+        },
+        {
+          "title": "1-Click Export & Hard Delete",
+          "body": "Run /export for a full JSON archive or /delete_me to permanently erase all database rows and R2 media objects in one tap."
+        },
+        {
+          "title": "MIT Open Source & Self-Hostable",
+          "body": "Inspect every prompt layer, FinOps circuit breaker, and D1 migration on GitHub, or deploy your own isolated Cloudflare Workers instance in 60 seconds."
+        }
+      ]
+    },
+    "waitlist": {
+      "kicker": "Private Preview Access",
+      "h2": "Request an invitation to Sprezzo",
+      "sub": "We onboard small cohorts via referral codes to preserve critique quality and strict unit-cost discipline. Already have an invite code from a friend? Redeem it directly inside Telegram.",
+      "emailLabel": "Email address",
+      "emailPlaceholder": "you@example.com",
+      "noteLabel": "How did you hear about Sprezzo? (optional)",
+      "notePlaceholder": "Friend's name, Telegram, GitHub...",
+      "submitBtn": "Join Private Preview Waitlist",
+      "finePrint": "Your email is stored in an isolated waitlist database strictly to send your invitation code. Zero newsletters, zero third-party sharing.",
+      "messages": {
+        "invalid": "Please enter a valid email address.",
+        "sending": "Recording your request...",
+        "success": "You're on the private preview waitlist. We'll email your personal invite code when the next cohort opens.",
+        "duplicate": "This email is already on the waitlist—we've got your spot saved.",
+        "ratelimit": "Too many requests from this network. Please try again in an hour.",
+        "error": "Waitlist endpoint is unavailable right now. Please try again shortly."
+      }
+    },
+    "footer": {
+      "tagline": "Sprezzo · Honest AI Stylist & Passive Wardrobe · sprezzo.style",
+      "github": "Open Source (MIT)",
+      "legal": "EULA & Privacy built into Bot / Mini App"
+    }
+  },
+  "ru": {
+    "lang": "ru",
+    "path": "/ru/",
+    "canonical": "https://sprezzo.style/ru/",
+    "title": "Sprezzo — Честный AI-стилист и пассивный гардероб (Закрытое превью)",
+    "description": "Пришли одно утреннее селфи в Telegram — получи честный разбор «Критика 2.0» и пассивный шкаф без анкет, без лести и без распознавания лиц. Закрытое превью по приглашениям.",
+    "nav": {
+      "how": "Как это работает",
+      "video": "Ролик 45 сек",
+      "privacy": "Приватность",
+      "waitlist": "Запросить инвайт"
+    },
+    "hero": {
+      "eyebrow": "Закрытое превью · По приглашениям",
+      "h1": "Честный AI-стилист и пассивный гардероб из одного утреннего селфи.",
+      "lead": "Большинство приложений для гардероба заставляют сфотографировать сотню вешалок до первого совета. Sprezzo даёт прямой разбор в 4 строках прямо в Telegram и сам собирает твой реальный шкаф в фоне.",
+      "ctaPrimary": "Запросить приглашение",
+      "ctaSecondary": "Смотреть превью 45 сек",
+      "proofs": [
+        "Без анкет и ручной разметки шкафа",
+        "Без лести и навязывания покупок",
+        "Zero-EXIF/GPS · Без Face ID · MIT Open Source"
+      ]
+    },
+    "ledger": {
+      "kicker": "КРИТИКА 2.0 · ПРИМЕР РАЗБОРА",
+      "occasion": "офис · +12°C · пасмурно",
+      "score": "8/10",
+      "whatWorksLabel": "Что работает",
+      "whatWorks": "Чёткая вертикаль мягкого тёмно-синего шерстяного блейзера и прямых серых фланелевых брюк держит пропорции.",
+      "constraintLabel": "Ограничение [taste]",
+      "constraint": "Гладкая рубашка и гладкая шерсть выглядят чуть плоско при мягком утреннем свете.",
+      "probeLabel": "Проба (из твоего реального шкафа)",
+      "probe": "Замени поплиновую рубашку на фактурный молочный меринос KNIT-002 — добавится глубина фактуры без потери комфорта.",
+      "chips": [
+        { "code": "JCKT-001", "label": "Тёмно-синий блейзер · ✓" },
+        { "code": "PANT-001", "label": "Серые фланелевые брюки · ✓" },
+        { "code": "SHOE-001", "label": "Тёмно-коричневые лоферы · 1-tap" }
+      ]
+    },
+    "how": {
+      "kicker": "Как устроен Sprezzo",
+      "h2": "От зеркала утром до живого гардероба за три простых шага",
+      "sub": "Архитектура с жёсткой FinOps-дисциплиной: ежедневные команды по твоему шкафу работают детерминированно за $0.",
+      "steps": [
+        {
+          "num": "01",
+          "title": "Пришли фото в полный рост в Telegram",
+          "body": "Можно добавить подпись повода и погоды. EXIF и GPS вырезаются бинарно до сохранения; распознавание лиц полностью отсутствует."
+        },
+        {
+          "num": "02",
+          "title": "Получи «Критику 2.0» и подтверди в 1 тап",
+          "body": "Объективный 4-строчный разбор — что работает, главное ограничение и конкретная проба — а вещи сами попадают в Tailor's Ledger."
+        },
+        {
+          "num": "03",
+          "title": "Пользуйся /outfit, /capsule и /digest за $0",
+          "body": "Образы на день, капсула в командировку и дайджест забытых вещей строятся строго из твоих вещей. Тон и эстетику легко менять текстом в чате."
+        }
+      ]
+    },
+    "video": {
+      "kicker": "Промо-ролик на 3 языках · RU / EN / DE",
+      "h2": "Sprezzo за 45 секунд",
+      "sub": "Локализованное AI-аватар видео на русском, английском и немецком с готовыми субтитрами WebVTT.",
+      "statusMp4Ready": "HD 16:9 готов к просмотру · Субтитры WebVTT",
+      "statusStoryboard": "Продакшн-спека и интерактивная раскадровка (6 сцен) · Субтитры WebVTT готовы",
+      "captionTrackLabel": "Русские субтитры",
+      "voiceLabel": "Озвучка:",
+      "visualLabel": "Кадр:"
+    },
+    "privacy": {
+      "kicker": "Приватность и открытый код",
+      "h2": "Спроектирован как книга портного, а не рекламный трекер",
+      "sub": "Строгая изоляция по tenant_id, проверяемые гарантии приватности и полностью открытый исходный код под MIT.",
+      "pillars": [
+        {
+          "title": "Zero-EXIF и анти-биометрия",
+          "body": "Метаданные EXIF и GPS удаляются на лету до записи в R2. Слой 0 запрещает комментарии о лице, теле, возрасте и внешности."
+        },
+        {
+          "title": "Без обучения на твоих фото",
+          "body": "Медиафайлы отдаются только по подписанным ссылкам (≤15 мин) и не используются для дообучения. Админ видит только числа и токены — без фото и шкафа."
+        },
+        {
+          "title": "Экспорт и удаление в 1 клик",
+          "body": "Команда /export выгружает полный JSON, а /delete_me безвозвратно стирает записи в D1 и фотографии в R2."
+        },
+        {
+          "title": "MIT Open Source и self-hosting",
+          "body": "Весь код промптов, бюджетного Circuit Breaker и миграций открыт на GitHub — свой изолированный инстанс поднимается за 60 секунд."
+        }
+      ]
+    },
+    "waitlist": {
+      "kicker": "Доступ в закрытое превью",
+      "h2": "Запросить приглашение в Sprezzo",
+      "sub": "Мы открываем доступ небольшими когортами по реферальным кодам, чтобы держать качество разборов и дисциплину затрат. Уже есть код от друга? Активируй его прямо в Telegram.",
+      "emailLabel": "Электронная почта",
+      "emailPlaceholder": "you@example.com",
+      "noteLabel": "Откуда узнал о Sprezzo? (необязательно)",
+      "notePlaceholder": "От друга, Telegram, GitHub...",
+      "submitBtn": "Встать в лист ожидания",
+      "finePrint": "Почта хранится в изолированной базе листа ожидания только для отправки кода приглашения. Никакого спама и передачи третьим лицам.",
+      "messages": {
+        "invalid": "Укажи, пожалуйста, корректный адрес электронной почты.",
+        "sending": "Сохраняем заявку...",
+        "success": "Ты в листе ожидания закрытого превью! Пришлём персональный код приглашения при открытии следующей когорты.",
+        "duplicate": "Эта почта уже есть в листе ожидания — место за тобой сохранено.",
+        "ratelimit": "Слишком много запросов с этой сети. Попробуй снова через час.",
+        "error": "Сервис листа ожидания временно недоступен. Попробуй чуть позже."
+      }
+    },
+    "footer": {
+      "tagline": "Sprezzo · Честный AI-стилист и пассивный гардероб · sprezzo.style",
+      "github": "Исходный код (MIT)",
+      "legal": "EULA и Политика конфиденциальности встроены в Бот и Mini App"
+    }
+  },
+  "de": {
+    "lang": "de",
+    "path": "/de/",
+    "canonical": "https://sprezzo.style/de/",
+    "title": "Sprezzo — Ehrlicher KI-Stylist & Passiver Kleiderschrank (Private Preview)",
+    "description": "Ein Morgen-Selfie in Telegram genügt für eine ehrliche 4-Zeilen-Kritik 2.0 und einen passiven Kleiderschrank. Keine Fragebögen, keine Schmeichelei, keine Gesichtserkennung. Private Preview auf Einladung.",
+    "nav": {
+      "how": "So funktioniert's",
+      "video": "45s Film",
+      "privacy": "Datenschutz",
+      "waitlist": "Einladung anfragen"
+    },
+    "hero": {
+      "eyebrow": "Private Preview · Nur auf Einladung",
+      "h1": "Ein ehrlicher KI-Stylist aus einem einzigen Morgen-Selfie.",
+      "lead": "Die meisten Kleiderschrank-Apps verlangen hundert Fotos von Kleiderbügeln, bevor sie helfen. Sprezzo liefert eine direkte 4-Zeilen-Kritik in Telegram und baut deinen echten Schrank still im Hintergrund auf.",
+      "ctaPrimary": "Einladung anfragen",
+      "ctaSecondary": "45s Vorschau ansehen",
+      "proofs": [
+        "Keine Fragebögen, kein manuelles Taggen",
+        "Keine Schmeichelei, kein Kauf-Druck",
+        "Zero-EXIF/GPS · Keine Gesichtserkennung · MIT Open Source"
+      ]
+    },
+    "ledger": {
+      "kicker": "KRITIK 2.0 · LIVE-BEISPIEL",
+      "occasion": "Büro · +12 °C · bewölkt",
+      "score": "8/10",
+      "whatWorksLabel": "Was funktioniert",
+      "whatWorks": "Die klare vertikale Linie aus unstrukturiertem marineblauem Wollblazer und grauer Flanellhose hält ruhige Proportionen.",
+      "constraintLabel": "Einschränkung [taste]",
+      "constraint": "Glattes Hemd und glatte Wolle wirken bei diffusem Morgenlicht etwas flach.",
+      "probeLabel": "Nächster Versuch (aus deinem echten Schrank)",
+      "probe": "Tausche das Popeline-Hemd gegen strukturierten cremefarbenen Merino-Strick KNIT-002 für mehr Textur bei gleichem Komfort.",
+      "chips": [
+        { "code": "JCKT-001", "label": "Marineblauer Wollblazer · ✓" },
+        { "code": "PANT-001", "label": "Graue Flanellhose · ✓" },
+        { "code": "SHOE-001", "label": "Dunkelbraune Rauleder-Loafer · 1-Tipp" }
+      ]
+    },
+    "how": {
+      "kicker": "So funktioniert Sprezzo",
+      "h2": "Vom Morgenspiegel zur funktionierenden Garderobe in drei ruhigen Schritten",
+      "sub": "Gebaut für Progressive Disclosure und strikte FinOps-Disziplin — tägliche Schrank-Befehle kosten $0.",
+      "steps": [
+        {
+          "num": "01",
+          "title": "Ein Ganzkörper-Selfie in Telegram senden",
+          "body": "Optional mit Anlass und Wetter. EXIF- und GPS-Metadaten werden vor dem Speichern binär entfernt; Gesichtserkennung findet nicht statt."
+        },
+        {
+          "num": "02",
+          "title": "Kritik 2.0 erhalten & mit 1 Tipp bestätigen",
+          "body": "Objektive 4-Zeilen-Analyse — was wirkt, der wichtigste Engpass und ein konkreter Tausch — während getragene Teile ins Tailor's Ledger wandern."
+        },
+        {
+          "num": "03",
+          "title": "Kostenlose $0-Outfits, Kapseln & Digests nutzen",
+          "body": "/outfit, /capsule und /digest arbeiten deterministisch mit Kleidung, die du bereits besitzt. Ton und Stilziel lassen sich per Chat anpassen."
+        }
+      ]
+    },
+    "video": {
+      "kicker": "3-Sprachen-Promo-Film · DE / EN / RU",
+      "h2": "Sprezzo in 45 Sekunden",
+      "sub": "Lokalisierter KI-Avatar-Film auf Deutsch, Englisch und Russisch mit barrierefreien WebVTT-Untertiteln.",
+      "statusMp4Ready": "HD 16:9 Stream bereit · WebVTT-Untertitel enthalten",
+      "statusStoryboard": "Produktionsspezifikation & interaktives 6-Szenen-Storyboard · WebVTT-Untertitel generiert",
+      "captionTrackLabel": "Deutsche Untertitel",
+      "voiceLabel": "Sprechertext:",
+      "visualLabel": "Bildeinstellung:"
+    },
+    "privacy": {
+      "kicker": "Datenschutz & Offene Architektur",
+      "h2": "Gebaut wie das Buch eines Maßschneiders, nicht wie ein Werbenetzwerk",
+      "sub": "Strikte tenant_id-Isolation, überprüfbare Datenschutzgarantien und Open-Source-Transparenz unter MIT.",
+      "pillars": [
+        {
+          "title": "Zero-EXIF & Anti-Biometrie",
+          "body": "JPEG-EXIF- und GPS-Daten werden vor dem Speichern entfernt. Layer 0 verbietet Kommentare zu Gesicht, Körperbau, Alter oder Identität."
+        },
+        {
+          "title": "Kein Training auf deinen Fotos",
+          "body": "Fotos werden nur über kurzlebige (≤15 Min.) HMAC-signierte URLs ausgeliefert und nie zum Training genutzt. Admin-Statistiken sehen nur Zähler & Kosten."
+        },
+        {
+          "title": "1-Klick-Export & vollständige Löschung",
+          "body": "/export liefert deinen kompletten JSON-Abzug; /delete_me löscht alle Datenbankeinträge und R2-Fotos unwiderruflich."
+        },
+        {
+          "title": "MIT Open Source & Self-Hosting",
+          "body": "Prüfe jede Prompt-Ebene, den FinOps Circuit Breaker und alle D1-Migrationen auf GitHub — oder betreibe deine eigene Cloudflare-Instanz in 60 Sekunden."
+        }
+      ]
+    },
+    "waitlist": {
+      "kicker": "Private-Preview-Zugang",
+      "h2": "Einladung für Sprezzo anfragen",
+      "sub": "Wir laden schrittweise über Empfehlungscodes ein, um Analyse-Qualität und Unit-Cost-Disziplin zu sichern. Hast du bereits einen Code von Freunden? Löse ihn direkt im Telegram-Bot ein.",
+      "emailLabel": "E-Mail-Adresse",
+      "emailPlaceholder": "du@example.com",
+      "noteLabel": "Wie hast du von Sprezzo erfahren? (optional)",
+      "notePlaceholder": "Empfehlung, Telegram, GitHub...",
+      "submitBtn": "Auf die Warteliste eintragen",
+      "finePrint": "Deine E-Mail wird isoliert gespeichert und ausschließlich für deinen persönlichen Einladungscode verwendet. Kein Newsletter, keine Weitergabe.",
+      "messages": {
+        "invalid": "Bitte gib eine gültige E-Mail-Adresse ein.",
+        "sending": "Anfrage wird gespeichert...",
+        "success": "Du stehst auf der Private-Preview-Warteliste. Sobald die nächste Kohorte startet, senden wir dir deinen Einladungscode.",
+        "duplicate": "Diese E-Mail steht bereits auf der Warteliste — dein Platz ist gesichert.",
+        "ratelimit": "Zu viele Anfragen aus diesem Netzwerk. Bitte versuche es in einer Stunde erneut.",
+        "error": "Die Warteliste ist kurzfristig nicht erreichbar. Bitte versuche es gleich noch einmal."
+      }
+    },
+    "footer": {
+      "tagline": "Sprezzo · Ehrlicher KI-Stylist & Passiver Kleiderschrank · sprezzo.style",
+      "github": "Open Source (MIT)",
+      "legal": "EULA & Datenschutz direkt in Bot & Mini App"
+    }
+  }
+}

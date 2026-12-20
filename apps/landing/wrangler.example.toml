@@ -1,0 +1,14 @@
+# Copy to apps/landing/wrangler.toml (gitignored) and fill in your isolated Cloudflare Pages D1 ID.
+# Zero Blast-Radius Firewall: sprezzo.style deploys strictly per-repo-isolated on Cloudflare Pages.
+name = "sprezzo-landing"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "WAITLIST_DB"
+database_name = "sprezzo-waitlist-db"
+database_id = "<YOUR_ISOLATED_WAITLIST_D1_UUID>"
+migrations_dir = "migrations"
+
+[vars]
+WAITLIST_MAX_PER_IP_HOUR = "5"
