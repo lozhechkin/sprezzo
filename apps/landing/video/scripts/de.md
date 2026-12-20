@@ -32,6 +32,6 @@
 *Einblendung:* `Zero-EXIF · Kein Face ID · 1-Klick-Löschung`
 
 ### S6 (`0:40–0:45`) — Private-Preview-Einladung
-> Sprezzo läuft im geschlossenen Private Preview auf Einladung. Trag dich jetzt auf der Warteliste unter sprezzo.style ein.
+> Sprezzo läuft im geschlossenen Private Preview auf Einladung. Trag dich jetzt auf der Warteliste unter sprezzo.app ein.
 
-*Einblendung:* `sprezzo.style — Private-Preview-Zugang anfragen`
+*Einblendung:* `sprezzo.app — Private-Preview-Zugang anfragen`

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sprezzo.style/sitemap.xml
+Sitemap: https://sprezzo.app/sitemap.xml

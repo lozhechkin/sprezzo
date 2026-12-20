@@ -2,29 +2,29 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
-    <loc>https://sprezzo.style/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://sprezzo.style/" />
-    <xhtml:link rel="alternate" hreflang="ru" href="https://sprezzo.style/ru/" />
-    <xhtml:link rel="alternate" hreflang="de" href="https://sprezzo.style/de/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://sprezzo.style/" />
+    <loc>https://sprezzo.app/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sprezzo.app/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sprezzo.app/ru/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://sprezzo.app/de/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sprezzo.app/" />
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://sprezzo.style/ru/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://sprezzo.style/" />
-    <xhtml:link rel="alternate" hreflang="ru" href="https://sprezzo.style/ru/" />
-    <xhtml:link rel="alternate" hreflang="de" href="https://sprezzo.style/de/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://sprezzo.style/" />
+    <loc>https://sprezzo.app/ru/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sprezzo.app/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sprezzo.app/ru/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://sprezzo.app/de/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sprezzo.app/" />
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://sprezzo.style/de/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://sprezzo.style/" />
-    <xhtml:link rel="alternate" hreflang="ru" href="https://sprezzo.style/ru/" />
-    <xhtml:link rel="alternate" hreflang="de" href="https://sprezzo.style/de/" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://sprezzo.style/" />
+    <loc>https://sprezzo.app/de/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sprezzo.app/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://sprezzo.app/ru/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://sprezzo.app/de/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sprezzo.app/" />
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
