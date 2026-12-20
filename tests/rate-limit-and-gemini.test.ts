@@ -493,4 +493,124 @@ describe('Discovery Cycle #4: Hourly Rate Limit, Gemini Provider, Failover, /sty
     });
     expect((await repo.listRecentFeedback(20)).length).toBe(0);
   });
+
+  it('normalizes deep-link /start and @bot commands, and logs Mini App confirm + feedback telemetry to pulse', async () => {
+    const db = createSqliteD1();
+    const repo = new TenantScopedRepo(db);
+    const gateway = new ProductAIGateway(new MockModelProvider(), repo);
+    const media = createInMemoryR2();
+    const env = makeEnv(db, media);
+    const sent: string[] = [];
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 0x44, 0x55, 0xff, 0xd9]);
+
+    const tg: TelegramClient = {
+      async sendMessage(_chatId, text) {
+        sent.push(text);
+      },
+      async answerCallbackQuery() {},
+      async downloadPhotoBytes() {
+        return jpeg;
+      },
+    };
+
+    // 1. Deep-link /start friend_wave1 and /help@sprezzo_bot work cleanly
+    const startRes = await handleTelegramUpdate({
+      update: { update_id: 1, message: { message_id: 1, from: { id: 812 }, chat: { id: 812 }, text: '/start friend_wave1' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-20T10:00:00Z',
+    });
+    expect(startRes.action).toBe('start');
+
+    const helpRes = await handleTelegramUpdate({
+      update: { update_id: 2, message: { message_id: 2, from: { id: 812 }, chat: { id: 812 }, text: '/help@sprezzo_bot' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-20T10:01:00Z',
+    });
+    expect(helpRes.action).toBe('help_sent');
+
+    // 2. Send a photo so wardrobe gets items
+    await handleTelegramUpdate({
+      update: {
+        update_id: 3,
+        message: {
+          message_id: 3,
+          from: { id: 812 },
+          chat: { id: 812 },
+          photo: [{ file_id: 'f1', width: 800, height: 1200, file_size: 900 }],
+        },
+      },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: '2026-12-20T10:02:00Z',
+    });
+
+    // 3. Authenticate Mini App user with signed Telegram initData
+    const authDate = Math.floor(Date.now() / 1000) - 30;
+    const entries: Array<[string, string]> = [
+      ['auth_date', String(authDate)],
+      ['query_id', 'AAHdF6IQAAAAAN0XohDhrOrc'],
+      ['user', JSON.stringify({ id: 812, first_name: 'Friend', language_code: 'ru' })],
+    ];
+    entries.sort((a, b) => a[0].localeCompare(b[0]));
+    const enc = new TextEncoder();
+    const webAppKey = await crypto.subtle.importKey('raw', enc.encode('WebAppData'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const secretBytes = new Uint8Array(await crypto.subtle.sign('HMAC', webAppKey, enc.encode(env.TELEGRAM_BOT_TOKEN)));
+    const finalKey = await crypto.subtle.importKey('raw', secretBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const hashBytes = new Uint8Array(
+      await crypto.subtle.sign('HMAC', finalKey, enc.encode(entries.map(([k, v]) => `${k}=${v}`).join('\n')))
+    );
+    const params = new URLSearchParams(entries);
+    params.set('hash', Array.from(hashBytes).map((b) => b.toString(16).padStart(2, '0')).join(''));
+    const initData = params.toString();
+
+    const app = createApp(() => ({ repo, gateway, telegramClient: tg }));
+    const wRes = await app.request('http://localhost/api/me/wardrobe', { headers: { 'X-Telegram-Init-Data': initData } }, env);
+    const { items } = (await wRes.json()) as { items: Array<{ itemId: string }> };
+    expect(items.length).toBeGreaterThan(0);
+
+    // 4. Confirm item & submit feedback via Mini App REST routes
+    const confRes = await app.request(
+      `http://localhost/api/me/wardrobe/${items[0]!.itemId}/confirm`,
+      { method: 'POST', headers: { 'X-Telegram-Init-Data': initData } },
+      env
+    );
+    expect(confRes.status).toBe(200);
+
+    const fbRes = await app.request(
+      'http://localhost/api/me/feedback',
+      {
+        method: 'POST',
+        headers: { 'X-Telegram-Init-Data': initData, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'Классный Mini App, удобно подтверждать вещи!' }),
+      },
+      env
+    );
+    expect(fbRes.status).toBe(200);
+
+    // 5. Verify pulse reports 100% firstItemConfirmPct and feedbackSubmittedCount=1
+    const pulseRes = await app.request(
+      'http://localhost/api/admin/pulse',
+      { headers: { Authorization: 'Bearer admin-secret' } },
+      env
+    );
+    expect(pulseRes.status).toBe(200);
+    const pulse = (await pulseRes.json()) as {
+      cohorts: { firstItemConfirmPct: number; feedbackSubmittedCount: number };
+      recentFeedback: Array<{ message: string }>;
+    };
+    expect(pulse.cohorts.firstItemConfirmPct).toBe(100);
+    expect(pulse.cohorts.feedbackSubmittedCount).toBe(1);
+    expect(pulse.recentFeedback[0]!.message).toContain('Классный Mini App');
+  });
 });

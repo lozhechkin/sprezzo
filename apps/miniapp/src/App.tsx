@@ -62,6 +62,7 @@ export function App() {
   const [capsuleDays, setCapsuleDays] = useState(3);
   const [capsuleOccasion, setCapsuleOccasion] = useState('командировка');
   const [styleInput, setStyleInput] = useState('');
+  const [feedbackInput, setFeedbackInput] = useState('');
   const [mergeSource, setMergeSource] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [demoMode, setDemoMode] = useState(false);
@@ -188,6 +189,23 @@ export function App() {
     setStatusMsg('Сброшено к базовой «Критике 2.0».');
   }
 
+  async function onSubmitFeedback() {
+    const msg = feedbackInput.trim();
+    if (!msg) return;
+    if (demoMode) {
+      setFeedbackInput('');
+      setStatusMsg('Демо-режим: отзыв принят локально.');
+      return;
+    }
+    try {
+      await miniAppApi.submitFeedback(msg);
+      setFeedbackInput('');
+      setStatusMsg('Спасибо! Отзыв отправлен продуктовому агенту Sprezzo анонимно.');
+    } catch {
+      setStatusMsg('Не удалось отправить отзыв (проверь лимит 10/день или попробуй чуть позже).');
+    }
+  }
+
   async function onExport() {
     const data = demoMode ? { looks, items, overlay } : await miniAppApi.exportData();
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -213,9 +231,12 @@ export function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <div>
-          <p className="eyebrow">Tailor&apos;s Ledger</p>
-          <h1>Sprezzo</h1>
+        <div className="brand-lockup">
+          <img className="brand-mark" src="/logo-mark.png" alt="Sprezzo" width={36} height={36} />
+          <div>
+            <p className="eyebrow">Tailor&apos;s Ledger</p>
+            <h1>Sprezzo</h1>
+          </div>
         </div>
         {demoMode && <span className="pill">Preview</span>}
       </header>
@@ -412,6 +433,23 @@ export function App() {
 
       {tab === 'data' && (
         <section className="stack">
+          <div className="card">
+            <h2>Написать продуктовому агенту</h2>
+            <p className="meta">
+              Идея, баг или ошибка разбора? Сообщение уйдёт анонимно напрямую PO-агенту Sprezzo (без привязки к твоим фото и контактам, $0).
+            </p>
+            <textarea
+              className="input"
+              rows={3}
+              placeholder="Например: не узнал мою куртку или не хватает кнопки..."
+              value={feedbackInput}
+              onChange={(e) => setFeedbackInput(e.target.value)}
+            />
+            <button className="btn-primary" onClick={() => void onSubmitFeedback()}>
+              Отправить отзыв
+            </button>
+          </div>
+
           <div className="card">
             <h2>Приватность и контроль</h2>
             <p>EXIF и GPS удаляются до сохранения. Распознавания лиц и обучения моделей на твоих фото нет.</p>

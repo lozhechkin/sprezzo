@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="docs/assets/sprezzo-logo.png" alt="Sprezzo" width="84" />
+</p>
+
 # Sprezzo
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

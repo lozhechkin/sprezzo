@@ -147,12 +147,24 @@ export async function handleTelegramUpdate(params: {
 
   const chatId = msg.chat.id;
   const tgHash = await sha256Hex(`tg:${msg.from.id}`);
-  const { tenant } = await repo.getOrCreateTenantByHash(tgHash, nowIso);
+  const { tenant, isNew } = await repo.getOrCreateTenantByHash(tgHash, nowIso);
   const text = (msg.text ?? '').trim();
+  const rawCmd = text.startsWith('/') ? (text.split(/\s+/)[0] ?? '') : '';
+  const cmd = rawCmd ? rawCmd.toLowerCase().replace(/@[a-z0-9_]+$/i, '') : '';
+  const cmdArgs = rawCmd ? text.slice(rawCmd.length).trim() : '';
 
-  // 2) Zero-chore /start onboarding
-  if (text === '/start') {
+  if (isNew && cmd !== '/start') {
     await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'onboarding_started', nowIso });
+  }
+
+  // 2) Zero-chore /start onboarding (supports deep-links `/start <ref>` and `/start@bot`)
+  if (cmd === '/start') {
+    await repo.recordProductEvent({
+      tenantHash: tgHash,
+      eventName: 'onboarding_started',
+      featureFlags: cmdArgs ? { ref: cmdArgs.slice(0, 48) } : undefined,
+      nowIso,
+    });
     const miniAppMarkup = env.MINIAPP_URL
       ? {
           inline_keyboard: [[{ text: 'Открыть мой гардероб', web_app: { url: env.MINIAPP_URL } }]],
@@ -177,7 +189,7 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 3) 1-click export
-  if (text === '/export') {
+  if (cmd === '/export') {
     const exported = await repo.exportTenantData(tenant.tenantId);
     await tg.sendMessage(
       chatId,
@@ -187,7 +199,7 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 4) 1-click hard delete (D1 + R2)
-  if (text === '/delete_me') {
+  if (cmd === '/delete_me') {
     const { deletedR2Keys } = await repo.hardDeleteTenant(tenant.tenantId);
     if (deletedR2Keys.length > 0) {
       await media.delete(deletedR2Keys);
@@ -197,8 +209,8 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 4b) Tier 0 ($0) Daily Outfit suggestion from real passive wardrobe (Discovery H-01 / H-05)
-  if (text === '/outfit' || text.startsWith('/outfit ')) {
-    const occasion = text.slice('/outfit'.length).trim();
+  if (cmd === '/outfit') {
+    const occasion = cmdArgs;
     const wardrobe = await repo.listWardrobe(tenant.tenantId);
     const plan = suggestDailyOutfits(wardrobe, occasion);
     await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'outfit_requested', nowIso });
@@ -220,8 +232,8 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 4c) Tier 0 ($0) Travel Capsule planner (Discovery H-05)
-  if (text === '/capsule' || text.startsWith('/capsule ')) {
-    const rawArgs = text.slice('/capsule'.length).trim();
+  if (cmd === '/capsule') {
+    const rawArgs = cmdArgs;
     const daysMatch = rawArgs.match(/\b(\d{1,2})\b/);
     const days = daysMatch ? Number(daysMatch[1]) : 3;
     const occasion = rawArgs.replace(/\b\d{1,2}\b/, '').trim() || 'поездка';
@@ -252,7 +264,7 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 4d) Tier 0 ($0) Weekly Wardrobe Digest (Discovery H-07 — D7 Retention driver)
-  if (text === '/digest') {
+  if (cmd === '/digest') {
     const [wardrobe, looks] = await Promise.all([
       repo.listWardrobe(tenant.tenantId),
       repo.listLooks(tenant.tenantId, 30),
@@ -264,8 +276,8 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 4e) Tier 0 ($0) Active Style Overlay inspection & instant reset (/style, /style reset)
-  if (text === '/style' || text === '/style reset' || /^сброс(ь|ить)\s+стиль$/i.test(text)) {
-    if (text === '/style reset' || /^сброс(ь|ить)\s+стиль$/i.test(text)) {
+  if (cmd === '/style' || /^сброс(ь|ить)\s+стиль$/i.test(text)) {
+    if ((cmd === '/style' && cmdArgs.toLowerCase() === 'reset') || /^сброс(ь|ить)\s+стиль$/i.test(text)) {
       await repo.resetStyleOverlay(tenant.tenantId);
       await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'style_overlay_reset', nowIso });
       await tg.sendMessage(
@@ -307,7 +319,7 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 4f) Tier 0 ($0) Quick Help (/help)
-  if (text === '/help') {
+  if (cmd === '/help') {
     await tg.sendMessage(
       chatId,
       [
@@ -332,8 +344,8 @@ export async function handleTelegramUpdate(params: {
   }
 
   // 4g) Tier 0 ($0) Direct-to-PO anonymized feedback (/feedback <text>)
-  if (text === '/feedback' || /^\/feedback(?:@[A-Za-z0-9_]+)?(?:\s+[\s\S]*)?$/i.test(text)) {
-    const feedbackBody = text.replace(/^\/feedback(?:@[A-Za-z0-9_]+)?\s*/i, '').trim();
+  if (cmd === '/feedback') {
+    const feedbackBody = cmdArgs;
     if (!feedbackBody) {
       await tg.sendMessage(
         chatId,

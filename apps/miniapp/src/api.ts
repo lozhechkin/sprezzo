@@ -111,6 +111,11 @@ export const miniAppApi = {
       body: JSON.stringify({ instruction }),
     }),
   resetStyle: () => apiFetch<{ ok: true }>('/api/me/style', { method: 'DELETE' }),
+  submitFeedback: (message: string) =>
+    apiFetch<{ ok: true; feedbackId: string }>('/api/me/feedback', {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
   exportData: () => apiFetch<Record<string, unknown>>('/api/me/export'),
   deleteAccount: () => apiFetch<{ ok: true }>('/api/me/account', { method: 'DELETE' }),
 };

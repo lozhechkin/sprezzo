@@ -297,6 +297,15 @@ export function runAutonomousDiscoveryEval(): DiscoveryEvalReport {
     detail: `totalHypotheses=${DISCOVERY_OPPORTUNITY_TREE.length}, H10_H11_shipped=${hasH10H11}`,
   });
 
+  const hasH12H13 =
+    DISCOVERY_OPPORTUNITY_TREE.some((h) => h.id === 'H-12' && h.status === 'shipped') &&
+    DISCOVERY_OPPORTUNITY_TREE.some((h) => h.id === 'H-13' && h.status === 'shipped');
+  results.push({
+    id: 'EV-19-opportunity-tree-h12-h13-shipped',
+    passed: hasH12H13,
+    detail: `totalHypotheses=${DISCOVERY_OPPORTUNITY_TREE.length}, H12_H13_shipped=${hasH12H13}`,
+  });
+
   const passed = results.filter((r) => r.passed).length;
   return {
     generatedAt: new Date().toISOString(),
