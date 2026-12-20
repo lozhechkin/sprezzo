@@ -77,22 +77,33 @@ npm run build:landing
 
 # 6. Deploy static assets + Pages Functions (wrangler.toml binds WAITLIST_DB automatically)
 cd "$LANDING_DIR"
-npx --yes wrangler@4 pages deploy dist --project-name="$PROJECT_NAME" --branch=main
+npx --yes wrangler@4 pages deploy dist --project-name="$PROJECT_NAME" --branch=main --commit-dirty=true
 
-# 7. Verify live pages.dev endpoints (EN / RU / DE + Functions routing)
+# 7. Verify live pages.dev endpoints (EN / RU / DE + POST /api/waitlist Function) with brief edge warmup retries
 BASE_URL="https://${PROJECT_NAME}.pages.dev"
-for path in "/" "/ru/" "/de/"; do
-  code="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE_URL}${path}")"
-  echo "GET ${BASE_URL}${path} -> HTTP ${code}"
-  if [[ "$code" != "200" ]]; then
-    echo "Expected HTTP 200 for ${BASE_URL}${path}, got ${code}" >&2
-    exit 1
-  fi
-done
+check_status() {
+  local method="$1"
+  local url="$2"
+  local expected="$3"
+  local body="${4:-}"
+  local attempt code="000"
+  for attempt in 1 2 3 4 5; do
+    if [[ "$method" == "POST" ]]; then
+      code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d "$body" "$url" || echo '000')"
+    else
+      code="$(curl -sS -o /dev/null -w '%{http_code}' "$url" || echo '000')"
+    fi
+    echo "${method} ${url} (attempt ${attempt}) -> HTTP ${code}"
+    if [[ "$code" == "$expected" ]]; then
+      return 0
+    fi
+    sleep 3
+  done
+  echo "Expected HTTP ${expected} for ${method} ${url}, got ${code}" >&2
+  return 1
+}
 
-wl_code="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE_URL}/api/waitlist")"
-echo "GET ${BASE_URL}/api/waitlist -> HTTP ${wl_code} (expected 405 from Pages Function)"
-if [[ "$wl_code" != "405" ]]; then
-  echo "Expected HTTP 405 from live waitlist Pages Function, got ${wl_code}" >&2
-  exit 1
-fi
+for path in "/" "/ru/" "/de/"; do
+  check_status GET "${BASE_URL}${path}" "200"
+done
+check_status POST "${BASE_URL}/api/waitlist" "400" '{}'
