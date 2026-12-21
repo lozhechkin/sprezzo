@@ -42,3 +42,35 @@ npx --yes wrangler deploy --config "$API_DIR/wrangler.toml"
 if [[ -n "${ADMIN_TELEGRAM_USER_IDS:-}" ]]; then
   printf '%s' "$ADMIN_TELEGRAM_USER_IDS" | npx --yes wrangler secret put ADMIN_TELEGRAM_USER_IDS --config "$API_DIR/wrangler.toml" >/dev/null
 fi
+
+if [[ -n "${TELEGRAM_BOT_TOKEN:-}" ]]; then
+  WEBHOOK_SECRET="$(node -e 'console.log(require("node:crypto").randomBytes(24).toString("hex"))')"
+  printf '%s' "$TELEGRAM_BOT_TOKEN" | npx --yes wrangler secret put TELEGRAM_BOT_TOKEN --config "$API_DIR/wrangler.toml" >/dev/null
+  printf '%s' "$WEBHOOK_SECRET" | npx --yes wrangler secret put TELEGRAM_WEBHOOK_SECRET --config "$API_DIR/wrangler.toml" >/dev/null
+  WEBHOOK_SECRET="$WEBHOOK_SECRET" MINIAPP_URL="$MINIAPP_URL" node -e '
+    (async () => {
+      const token = process.env.TELEGRAM_BOT_TOKEN;
+      const secret = process.env.WEBHOOK_SECRET;
+      const base = process.env.MINIAPP_URL.replace(/\/$/, "");
+      const post = async (method, body) => {
+        const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(`${method} failed (HTTP ${res.status}): ${data.description || "unknown"}`);
+        }
+        console.log(`✓ Telegram ${method}: ok`);
+      };
+      await post("setWebhook", { url: `${base}/webhook/telegram`, secret_token: secret });
+      await post("setChatMenuButton", {
+        menu_button: { type: "web_app", text: "Sprezzo", web_app: { url: base } },
+      });
+    })().catch((err) => {
+      console.error(err.message);
+      process.exit(1);
+    });
+  '
+fi

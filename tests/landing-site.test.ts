@@ -101,7 +101,7 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
       expect(html).toContain('data-closet-chip');
       expect(html).toMatch(/\/assets\/examples\/office-before\.jpg\?v=[0-9a-f]{8}/);
       expect(html).toMatch(/\/assets\/examples\/office-after\.jpg\?v=[0-9a-f]{8}/);
-      expect(html).toContain('href="https://t.me/SpezzoBot"');
+      expect(html).toContain('href="https://t.me/SprezzoBot"');
       expect(html).toContain('id="evolution"');
       expect(html).toContain('id="scenarios"');
       expect(html).toContain('id="founder"');
