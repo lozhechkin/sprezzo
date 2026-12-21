@@ -55,6 +55,7 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
       'assets/brand-mark.svg',
       'assets/logo-mark.png',
       'assets/favicon.png',
+      'assets/sample-outfit.png',
       'assets/og-sprezzo.svg',
       'assets/video-poster-en.svg',
       'assets/video-poster-ru.svg',
@@ -73,26 +74,43 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
 
     // Verify all 3 localized HTML pages
     const pageSpecs = [
-      { lang: 'en', rel: 'index.html', canonical: 'https://sprezzo.app/' },
-      { lang: 'ru', rel: 'ru/index.html', canonical: 'https://sprezzo.app/ru/' },
-      { lang: 'de', rel: 'de/index.html', canonical: 'https://sprezzo.app/de/' },
+      { lang: 'en', ogLocale: 'en_US', rel: 'index.html', canonical: 'https://sprezzo.app/' },
+      { lang: 'ru', ogLocale: 'ru_RU', rel: 'ru/index.html', canonical: 'https://sprezzo.app/ru/' },
+      { lang: 'de', ogLocale: 'de_DE', rel: 'de/index.html', canonical: 'https://sprezzo.app/de/' },
     ];
 
     for (const spec of pageSpecs) {
       const html = readFileSync(resolve(distRoot, spec.rel), 'utf-8');
       expect(html).toContain(`<html lang="${spec.lang}">`);
+      expect(html).toContain(`<meta property="og:locale" content="${spec.ogLocale}" />`);
       expect(html).toContain(`<link rel="canonical" href="${spec.canonical}" />`);
       expect(html).toContain('<link rel="alternate" hreflang="en" href="https://sprezzo.app/" />');
       expect(html).toContain('<link rel="alternate" hreflang="ru" href="https://sprezzo.app/ru/" />');
       expect(html).toContain('<link rel="alternate" hreflang="de" href="https://sprezzo.app/de/" />');
       expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://sprezzo.app/" />');
+      expect(html).toContain('class="tg-chat"');
+      expect(html).toContain('data-closet-chip');
+      expect(html).toMatch(/\/assets\/sample-outfit\.png\?v=[0-9a-f]{8}/);
       expect(html).toContain(`data-video-slot="${spec.lang}"`);
       expect(html).toMatch(
         new RegExp(`<source src="/assets/videos/sprezzo-promo-${spec.lang}\\.mp4\\?v=[0-9a-f]{8}" type="video/mp4" />`)
       );
       expect(html).toContain('data-caption-toggle');
+      expect(html).toContain('data-chapter-seek="34"');
       expect(html).toContain(`data-waitlist-form`);
       expect(html).toContain(`data-locale="${spec.lang}"`);
+
+      // Accessibility: honeypot must be inert, aria-hidden, non-focusable, and expose no visible "Website" label
+      expect(html).toContain('<div class="hp-field" aria-hidden="true" inert>');
+      expect(html).toContain('<input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />');
+      expect(html).not.toContain('>Website<');
+
+      // No English aria-labels leaking onto RU/DE pages
+      if (spec.lang !== 'en') {
+        expect(html).not.toContain('aria-label="Primary');
+        expect(html).not.toContain('aria-label="Language');
+        expect(html).not.toContain('aria-label="Walkthrough');
+      }
 
       // Strict CSP hygiene: ZERO inline scripts and ZERO inline style attributes
       expect(html).not.toMatch(/<script(?![^>]*\bsrc=)/i);
@@ -101,16 +119,27 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
       // Public boundary hygiene: zero local filesystem paths, personal emails, or secret-like tokens
       expect(html).not.toMatch(/\/home\/|\/Users\/|@gmail\.com|sk-[A-Za-z0-9]{10,}|AIza[A-Za-z0-9_-]{10,}/i);
 
-      // LDS v1 editorial copy hygiene: no internal engineering jargon or exposed director notes on user-facing landing
+      // LDS v1 editorial copy hygiene: no internal engineering jargon, garment IDs, or exposed director notes
       expect(html).not.toMatch(/FinOps|Progressive Disclosure|tenant_id|Circuit Breaker|HMAC-signed|Shot direction/i);
+      expect(html).not.toMatch(/JCKT-001|PANT-001|SHOE-001|KNIT-002/);
 
-      // Per-language copy hygiene: each localized page stays focused on its own language (only quiet nav/footer EN|RU|DE switcher)
+      // Main copy (outside collapsed <details>) stays free of engineering jargon and cross-language noise
       const mainMatch = html.match(/<main[\s\S]*?<\/main>/i);
       expect(mainMatch).not.toBeNull();
       const mainHtml = mainMatch![0];
+      const mainWithoutDetails = mainHtml.replace(/<details[\s\S]*?<\/details>/gi, '');
+      expect(mainWithoutDetails).not.toMatch(
+        /deterministically|signed links|подписанным ссылкам|signierte Links|WebVTT|separate waitlist table|отдельной таблице|\bledger\b|Cloudflare/i
+      );
       expect(mainHtml).not.toMatch(
         /English,\s*Russian|Englisch\s+und\s+Russisch|на\s+русском,\s*английском|EN\s*\/\s*RU\s*\/\s*DE/i
       );
+
+      // Main Privacy section keeps exactly 3 clear human promises + collapsed Technical details disclosure
+      const privacyMatch = mainHtml.match(/<section class="section" id="privacy"[\s\S]*?<\/section>/i);
+      expect(privacyMatch).not.toBeNull();
+      expect((privacyMatch![0].match(/class="rule-item"/g) ?? []).length).toBe(3);
+      expect(privacyMatch![0]).toContain('class="tech-details"');
     }
 
     // LDS v1 Anti-Slop CSS guardrails: no gradients, blur, drop shadows, or pill eyebrow badges

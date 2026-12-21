@@ -82,14 +82,22 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
     )
     .join('');
 
+  const footerLangHtml = langs
+    .map(
+      (l) =>
+        `<a href="${l.href}" hreflang="${l.code}"${l.code === copy.lang ? ' aria-current="page"' : ''}>${l.label}</a>`
+    )
+    .join('\n          ');
+
   const proofsHtml = copy.hero.proofs.map((p) => `<li>${esc(p)}</li>`).join('\n              ');
 
-  const garmentsHtml = copy.ledger.chips
-    .map(
-      (c) =>
-        `<li><span class="garment-code">${esc(c.code)}</span><span>${esc(c.label)}</span></li>`
-    )
-    .join('\n                ');
+  const chatButtonsHtml = copy.chat.buttons
+    .map((b) => {
+      const pressed = b.confirmed ? 'true' : 'false';
+      const mark = b.confirmed ? '✓' : '+';
+      return `<button type="button" class="tg-btn" data-closet-chip aria-pressed="${pressed}"><span class="tg-btn-mark" aria-hidden="true">${mark}</span><span>${esc(b.label)}</span></button>`;
+    })
+    .join('\n                  ');
 
   const stepsHtml = copy.how.steps
     .map(
@@ -110,9 +118,18 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
     )
     .join('\n              ');
 
+  const techItemsHtml = copy.privacy.techItems
+    .map((item) => `<li>${esc(item)}</li>`)
+    .join('\n                ');
+
+  const waitlistFactsHtml = copy.waitlist.facts
+    .map((line) => `<p class="waitlist-fact">${esc(line)}</p>`)
+    .join('\n              ');
+
   const posterUrl = `/assets/${videoLocale.posterFile}?v=${v.poster}`;
   const videoUrl = `/assets/videos/${videoLocale.outputFile}?v=${v.video}`;
   const vttUrl = `/assets/videos/${videoLocale.captionFile}?v=${v.vtt}`;
+  const sampleUrl = `/assets/sample-outfit.png?v=${v.sample}`;
 
   // Only render a <video> player when an actual MP4 asset exists; never fake a player with an SVG play triangle.
   const videoStageHtml = hasMp4
@@ -128,21 +145,28 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
     ? `<button type="button" class="caption-toggle mono" data-caption-toggle data-label-on="${esc(copy.video.captionsOn)}" data-label-off="${esc(copy.video.captionsOff)}" aria-pressed="true">${esc(copy.video.captionsOn)}</button>`
     : '';
 
-  const sceneTabsHtml = videoLocale.scenes
+  const chapterTabsHtml = copy.video.chapters
     .map(
-      (sc, idx) =>
-        `<button type="button" class="scene-tab" role="tab" data-scene-tab="${esc(sc.id)}" aria-selected="${idx === 0 ? 'true' : 'false'}">${esc(sc.start.slice(0, 5))}</button>`
+      (ch, idx) =>
+        `<button type="button" class="chapter-tab" role="tab" data-scene-tab="${esc(ch.id)}" data-chapter-seek="${ch.seconds}" aria-selected="${idx === 0 ? 'true' : 'false'}"><span class="mono chapter-time">${esc(ch.time)}</span><span>${esc(ch.label)}</span></button>`
     )
     .join('\n                ');
 
-  const scenePanelsHtml = videoLocale.scenes
+  const chapterPanelsHtml = copy.video.chapters
     .map(
-      (sc, idx) => `<div class="scene-card" role="tabpanel" data-scene-panel="${esc(sc.id)}"${idx === 0 ? '' : ' hidden'}>
-                <p class="mono scene-time">${esc(sc.start.slice(0, 5))}–${esc(sc.end.slice(0, 5))} · ${esc(sc.onScreenText)}</p>
-                <p class="scene-quote">“${esc(sc.voiceover)}”</p>
-              </div>`
+      (ch, idx) =>
+        `<div class="chapter-hint mono" role="tabpanel" data-scene-panel="${esc(ch.id)}"${idx === 0 ? '' : ' hidden'}>${esc(ch.uiHint)}</div>`
     )
     .join('\n              ');
+
+  const transcriptRowsHtml = videoLocale.scenes
+    .map(
+      (sc) => `<li>
+                  <span class="mono transcript-time">${esc(sc.start.slice(0, 5))}–${esc(sc.end.slice(0, 5))}</span>
+                  <span class="transcript-line">${esc(sc.voiceover)}</span>
+                </li>`
+    )
+    .join('\n                ');
 
   return `<!doctype html>
 <html lang="${esc(copy.lang)}">
@@ -158,6 +182,7 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
     <link rel="alternate" hreflang="x-default" href="https://sprezzo.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Sprezzo" />
+    <meta property="og:locale" content="${esc(copy.ogLocale)}" />
     <meta property="og:title" content="${esc(copy.title)}" />
     <meta property="og:description" content="${esc(copy.description)}" />
     <meta property="og:url" content="${esc(copy.canonical)}" />
@@ -169,15 +194,15 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
     <header class="site-header">
       <div class="wrap header-inner">
         <a class="brand" href="${esc(copy.path)}">
-          <img src="/assets/logo-mark.png" alt="Sprezzo" width="32" height="32" />
+          <img src="/assets/logo-mark.png" alt="${esc(copy.a11y.brandLogoAlt)}" width="32" height="32" />
           <span class="brand-name">Sprezzo</span>
         </a>
-        <nav class="header-nav" aria-label="Primary">
+        <nav class="header-nav" aria-label="${esc(copy.a11y.primaryNav)}">
           <a class="nav-link" href="#how">${esc(copy.nav.how)}</a>
           <a class="nav-link" href="#video">${esc(copy.nav.video)}</a>
           <a class="nav-link" href="#privacy">${esc(copy.nav.privacy)}</a>
           <a class="nav-link" href="#waitlist">${esc(copy.nav.waitlist)}</a>
-          <div class="lang-switcher" aria-label="Language switcher">${switcherHtml}</div>
+          <div class="lang-switcher" aria-label="${esc(copy.a11y.langSwitcher)}">${switcherHtml}</div>
         </nav>
       </div>
     </header>
@@ -199,31 +224,46 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
               </ul>
             </div>
 
-            <aside class="specimen" aria-label="${esc(copy.ledger.kicker)}">
-              <div class="specimen-head">
-                <div class="mono specimen-meta">
-                  ${esc(copy.ledger.kicker)}
-                  <span class="specimen-meta-sub">${esc(copy.ledger.occasion)}</span>
-                </div>
-                <span class="specimen-score">${esc(copy.ledger.score)}</span>
+            <aside class="tg-chat" aria-label="${esc(copy.a11y.telegramPreview)}">
+              <div class="tg-bar">
+                <span class="tg-handle mono">${esc(copy.chat.botHandle)}</span>
+                <span class="tg-sub mono">${esc(copy.chat.botSubtitle)}</span>
               </div>
-              <dl class="verdict-list">
-                <div class="verdict-row">
-                  <dt>${esc(copy.ledger.whatWorksLabel)}</dt>
-                  <dd>${esc(copy.ledger.whatWorks)}</dd>
+
+              <div class="tg-msg-user">
+                <figure class="tg-photo-card">
+                  <img src="${esc(sampleUrl)}" alt="${esc(copy.chat.photoAlt)}" width="144" height="192" class="tg-photo" />
+                  <figcaption class="tg-photo-meta mono">
+                    <span>${esc(copy.chat.photoCaption)}</span>
+                    <span class="tg-time">${esc(copy.chat.photoTime)}</span>
+                  </figcaption>
+                </figure>
+              </div>
+
+              <div class="tg-msg-bot">
+                <div class="tg-reply-head">
+                  <span class="tg-reply-score">${esc(copy.chat.score)}</span>
+                  <span class="tg-time mono">${esc(copy.chat.replyTime)}</span>
                 </div>
-                <div class="verdict-row">
-                  <dt>${esc(copy.ledger.constraintLabel)}</dt>
-                  <dd>${esc(copy.ledger.constraint)}</dd>
+                <dl class="tg-lines">
+                  <div class="tg-line">
+                    <dt>${esc(copy.chat.whatWorksLabel)}</dt>
+                    <dd>${esc(copy.chat.whatWorks)}</dd>
+                  </div>
+                  <div class="tg-line">
+                    <dt>${esc(copy.chat.constraintLabel)}</dt>
+                    <dd>${esc(copy.chat.constraint)}</dd>
+                  </div>
+                  <div class="tg-line">
+                    <dt>${esc(copy.chat.probeLabel)}</dt>
+                    <dd>${esc(copy.chat.probe)}</dd>
+                  </div>
+                </dl>
+                <p class="tg-confirm-hint">${esc(copy.chat.confirmHint)}</p>
+                <div class="tg-buttons">
+                  ${chatButtonsHtml}
                 </div>
-                <div class="verdict-row">
-                  <dt>${esc(copy.ledger.probeLabel)}</dt>
-                  <dd>${esc(copy.ledger.probe)}</dd>
-                </div>
-              </dl>
-              <ul class="garment-index">
-                ${garmentsHtml}
-              </ul>
+              </div>
             </aside>
           </div>
         </div>
@@ -261,13 +301,21 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
               <span class="mono">${esc(hasMp4 ? copy.video.statusMp4Ready : copy.video.statusStoryboard)}</span>
               <div class="script-bar-actions">
                 ${captionToggleHtml}
-                <a class="mono" href="${esc(vttUrl)}">WebVTT</a>
               </div>
             </div>
-            <div class="scene-tabs" role="tablist" aria-label="Walkthrough beats">
-              ${sceneTabsHtml}
+            <div class="chapter-tabs" role="tablist" aria-label="${esc(copy.a11y.demoChapters)}">
+              ${chapterTabsHtml}
             </div>
-            ${scenePanelsHtml}
+            ${chapterPanelsHtml}
+            <details class="transcript-details">
+              <summary>${esc(copy.video.transcriptSummary)}</summary>
+              <ol class="transcript-list">
+                ${transcriptRowsHtml}
+              </ol>
+              <p class="transcript-download">
+                <a class="mono" href="${esc(vttUrl)}">${esc(copy.video.downloadCaptions)}</a>
+              </p>
+            </details>
           </div>
         </div>
       </section>
@@ -282,9 +330,18 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
               <h2>${esc(copy.privacy.h2)}</h2>
               <p class="section-sub">${esc(copy.privacy.sub)}</p>
             </div>
-            <div class="rule-grid">
+            <div class="rule-grid-3">
               ${pillarsHtml}
             </div>
+            <details class="tech-details">
+              <summary>${esc(copy.privacy.techSummary)}</summary>
+              <ul class="tech-list">
+                ${techItemsHtml}
+              </ul>
+              <p class="tech-link">
+                <a href="https://github.com/lozhechkin/sprezzo" rel="noopener noreferrer">${esc(copy.privacy.techGithubLabel)}</a>
+              </p>
+            </details>
           </div>
         </div>
       </section>
@@ -295,9 +352,11 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
             <p class="section-kicker">${esc(copy.waitlist.kicker)}</p>
           </div>
           <div>
-            <div class="section-intro">
+            <div class="section-intro waitlist-intro">
               <h2>${esc(copy.waitlist.h2)}</h2>
-              <p class="section-sub">${esc(copy.waitlist.sub)}</p>
+              <div class="waitlist-facts">
+                ${waitlistFactsHtml}
+              </div>
             </div>
             <form
               class="waitlist-form"
@@ -313,7 +372,7 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
               data-msg-ratelimit="${esc(copy.waitlist.messages.ratelimit)}"
               data-msg-error="${esc(copy.waitlist.messages.error)}"
             >
-              <div class="form-grid">
+              <div class="form-row">
                 <div class="field">
                   <label for="wl-email">${esc(copy.waitlist.emailLabel)}</label>
                   <input id="wl-email" name="email" type="email" autocomplete="email" required placeholder="${esc(copy.waitlist.emailPlaceholder)}" />
@@ -322,13 +381,12 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
                   <label for="wl-ref">${esc(copy.waitlist.noteLabel)}</label>
                   <input id="wl-ref" name="referralSource" type="text" maxlength="120" placeholder="${esc(copy.waitlist.notePlaceholder)}" />
                 </div>
-                <div class="hp-field" aria-hidden="true">
-                  <label for="wl-website">Website</label>
-                  <input id="wl-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+                <div class="form-submit">
+                  <button type="submit" class="btn btn-primary">${esc(copy.waitlist.submitBtn)}</button>
                 </div>
               </div>
-              <div class="form-actions">
-                <button type="submit" class="btn btn-primary">${esc(copy.waitlist.submitBtn)}</button>
+              <div class="hp-field" aria-hidden="true" inert>
+                <input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
               </div>
               <p class="form-status" role="status" aria-live="polite" data-waitlist-status></p>
               <p class="fine-print">${esc(copy.waitlist.finePrint)}</p>
@@ -344,9 +402,9 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
         <div class="footer-links">
           <a href="https://github.com/lozhechkin/sprezzo" rel="noopener noreferrer">${esc(copy.footer.github)}</a>
           <span>${esc(copy.footer.legal)}</span>
-          <a href="/" hreflang="en">EN</a>
-          <a href="/ru/" hreflang="ru">RU</a>
-          <a href="/de/" hreflang="de">DE</a>
+          <span class="footer-langs" aria-label="${esc(copy.a11y.langSwitcher)}">
+            ${footerLangHtml}
+          </span>
         </div>
       </div>
     </footer>
@@ -379,13 +437,14 @@ export function buildLanding() {
   for (const name of ['_headers', 'robots.txt', 'sitemap.xml']) {
     copyFileSync(join(srcDir, name), join(distDir, name));
   }
-  for (const name of ['styles.css', 'app.js', 'brand-mark.svg', 'logo-mark.png', 'favicon.png']) {
+  for (const name of ['styles.css', 'app.js', 'brand-mark.svg', 'logo-mark.png', 'favicon.png', 'sample-outfit.png']) {
     copyFileSync(join(srcDir, 'assets', name), join(distDir, 'assets', name));
   }
   writeFileSync(join(distDir, 'assets', 'og-sprezzo.svg'), buildOgSvg(), 'utf-8');
 
   const cssVer = shortHash(join(distDir, 'assets', 'styles.css'));
   const jsVer = shortHash(join(distDir, 'assets', 'app.js'));
+  const sampleVer = shortHash(join(distDir, 'assets', 'sample-outfit.png'));
 
   // Generate localized WebVTT caption tracks, poster SVGs, copy any rendered MP4s, and emit HTML pages
   for (const localeKey of ['en', 'ru', 'de']) {
@@ -408,6 +467,7 @@ export function buildLanding() {
     const html = renderHtml(copy, videoLocale, hasMp4, {
       css: cssVer,
       js: jsVer,
+      sample: sampleVer,
       poster: shortHash(distPoster),
       vtt: shortHash(distVtt),
       video: hasMp4 ? shortHash(distMp4) : 'none',
