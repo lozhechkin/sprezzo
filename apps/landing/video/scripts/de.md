@@ -1,37 +1,37 @@
-# Sprezzo Promo-Video-Skript — Deutsch (45 Sek.)
+# Sprezzo Promo-Video-Skript — Deutsch (60 Sek.)
 
 - **Ausgabedatei:** `sprezzo-promo-de.mp4`
-- **Stimme:** Ruhiges, gepflegtes Hochdeutsch, sachlich-editorial (~130 Wörter/Min.), ohne Werbe-Pathos.
-- **Avatar:** Unstrukturierter marineblauer Wollblazer über cremefarbenem Feinstrick, warmes Tageslichtstudio.
+- **Stimme:** Ruhige, warme Studio-Stimme im natürlichen 1.0x-Sprechtempo (`de-DE-ConradNeural`).
+- **Visuals:** Redaktionelle Tusche-und-Gouache-Illustrationen auf warmem Leinen (`#F5F0E6`) mit ruhiger Typografie-Animation. Keine echten Fotos, keine Gesichter.
 
 ---
 
-### S1 (`0:00–0:07`) — Einstieg
-> Die meisten Kleiderschrank-Apps verlangen hundert Kleiderbügel-Fotos, bevor sie helfen. Sprezzo beginnt mit einem einzigen Morgen-Selfie.
+### S1 (`0:00–0:10`) — Einstieg
+> Die meisten Kleiderschrank-Apps verlangen erst hundert Fotos von Kleiderbügeln, bevor sie helfen. Sprezzo beginnt mit einem einzigen Morgenfoto vor dem Spiegel.
 
 *Einblendung:* `Keine Fragebögen. Keine Schmeichelei.`
 
-### S2 (`0:07–0:16`) — Kritik 2.0
-> Sende ein Foto in Telegram. In Sekunden bekommst du eine ehrliche Vier-Zeilen-Kritik: was wirkt, wo der echte Engpass liegt und einen konkreten Tausch aus deinem eigenen Schrank.
+### S2 (`0:10–0:22`) — Kritik 2.0
+> Sende ein Ganzkörper-Foto in Telegram. Wenige Sekunden später erhältst du vier ehrliche Zeilen: was trägt, wo die Schwachstelle liegt und einen konkreten Tausch aus deinem eigenen Schrank.
 
-*Einblendung:* `Kritik 2.0 · Bewertung 8/10`
+*Einblendung:* `Kritik 2.0 · 8 / 10`
 
-### S3 (`0:16–0:25`) — Passiver Kleiderschrank
-> Jedes Outfit füllt deine digitale Garderobe automatisch im Hintergrund. Ein Tipp zum Bestätigen — kein manuelles Tagging, kein Kauf-Druck.
+### S3 (`0:22–0:34`) — Passiver Kleiderschrank
+> Jedes Outfit füllt deinen echten Kleiderschrank ganz nebenbei im Hintergrund. Ein Tipp zum Bestätigen — ohne manuelles Sortieren und ohne Kauf-Links.
 
-*Einblendung:* `Passiver Schrank · 1-Tipp-Bestätigung`
+*Einblendung:* `Passiver Schrank · Ein Tipp`
 
-### S4 (`0:25–0:33`) — Tier-0-Werkzeuge
-> Hol dir tägliche Outfit-Ideen, eine Drei-Tage-Reisekapsel oder deinen Wochen-Digest selten getragener Stücke — rein aus deiner echten Garderobe.
+### S4 (`0:34–0:44`) — Tägliche Werkzeuge ($0)
+> Hol dir auf Zuruf ein Tages-Outfit, eine Drei-Tage-Reisekapsel oder vergessene Lieblingsstücke — ausschließlich aus Kleidung, die du bereits besitzt.
 
 *Einblendung:* `/outfit · /capsule · /digest`
 
-### S5 (`0:33–0:40`) — Datenschutz-Nachweis
-> EXIF- und GPS-Daten werden vor dem Speichern entfernt. Keine Gesichtserkennung, kein Modell-Training auf deinen Fotos und vollständige Löschung mit einem Klick.
+### S5 (`0:44–0:53`) — Datenschutz-Nachweis
+> Kamera- und Standortdaten werden noch vor dem Speichern entfernt. Keine Gesichtserkennung, kein Training auf deinen Fotos und vollständige Löschung mit einem Befehl.
 
-*Einblendung:* `Zero-EXIF · Kein Face ID · 1-Klick-Löschung`
+*Einblendung:* `Kein EXIF · Kein Face ID · /delete_me`
 
-### S6 (`0:40–0:45`) — Private-Preview-Einladung
-> Sprezzo läuft im geschlossenen Private Preview auf Einladung. Trag dich jetzt auf der Warteliste unter sprezzo.app ein.
+### S6 (`0:53–1:00`) — Private-Preview-Einladung
+> Sprezzo läuft im geschlossenen Private Preview auf Einladung. Trag deine E-Mail-Adresse auf der Warteliste unter sprezzo.app ein.
 
-*Einblendung:* `sprezzo.app — Private-Preview-Zugang anfragen`
+*Einblendung:* `sprezzo.app — Private Preview`

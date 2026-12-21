@@ -7,7 +7,7 @@
     "description": "Send a mirror selfie in Telegram before heading out. Get four honest lines of style feedback and a wardrobe that builds itself. Private preview by invitation.",
     "nav": {
       "how": "Method",
-      "video": "Walkthrough",
+      "video": "1-Min Demo",
       "privacy": "Privacy",
       "waitlist": "Invite"
     },
@@ -16,7 +16,7 @@
       "h1": "Four honest lines on what you are wearing. Nothing to set up.",
       "lead": "Wardrobe apps ask you to photograph a hundred hangers before saying a word. Sprezzo lives in Telegram: send one mirror photo before walking out, read a straight critique, and let your real closet assemble itself in the background.",
       "ctaPrimary": "Request an invitation",
-      "ctaSecondary": "Watch the 45-second demo",
+      "ctaSecondary": "Watch 1-minute demo",
       "proofs": [
         "No onboarding forms",
         "No flattery, no shopping links",
@@ -62,12 +62,14 @@
       ]
     },
     "video": {
-      "kicker": "02 · 45-Second Walkthrough",
+      "kicker": "02 · 1-Minute Demo",
       "h2": "How a morning looks in Sprezzo",
-      "sub": "Six short beats from mirror photo to travel capsule. Spoken script and WebVTT captions in English, Russian, and German.",
-      "statusMp4Ready": "45s film · WebVTT captions",
-      "statusStoryboard": "Six-beat transcript · EN / RU / DE",
+      "sub": "Six short scenes from morning mirror photo to travel capsule.",
+      "statusMp4Ready": "1-minute demo",
+      "statusStoryboard": "Six-scene transcript",
       "captionTrackLabel": "English captions",
+      "captionsOn": "Captions: ON",
+      "captionsOff": "Captions: OFF",
       "voiceLabel": "Spoken line",
       "visualLabel": "On screen"
     },
@@ -127,7 +129,7 @@
     "description": "Пришли утреннее селфи в Telegram — получи четыре прямые строки разбора и гардероб, который собирается сам. Без анкет и лести. Закрытое превью по приглашениям.",
     "nav": {
       "how": "Метод",
-      "video": "За 45 сек",
+      "video": "Демо 1 мин",
       "privacy": "Приватность",
       "waitlist": "Инвайт"
     },
@@ -136,7 +138,7 @@
       "h1": "Разбор образа по одному утреннему фото. Без анкет и лести.",
       "lead": "Обычные приложения для гардероба просят сначала отснять сто вешалок. Sprezzo работает в Telegram: ты присылаешь селфи перед выходом, получаешь четыре честные строки по делу — а шкаф собирается сам.",
       "ctaPrimary": "Запросить приглашение",
-      "ctaSecondary": "Смотреть демо 45 сек",
+      "ctaSecondary": "Смотреть демо 1 мин",
       "proofs": [
         "Без анкет и ручной разметки",
         "Без комплиментов и ссылок на магазины",
@@ -182,12 +184,14 @@
       ]
     },
     "video": {
-      "kicker": "02 · За 45 секунд",
+      "kicker": "02 · Демо за минуту",
       "h2": "Как выглядит утро со Sprezzo",
-      "sub": "Шесть коротких фрагментов — от фото у зеркала до капсулы в поездку. Текст и субтитры WebVTT на русском, английском и немецком.",
-      "statusMp4Ready": "Ролик 45 сек · Субтитры WebVTT",
-      "statusStoryboard": "Сценарий в 6 фрагментах · RU / EN / DE",
+      "sub": "Шесть коротких сцен — от утреннего фото у зеркала до капсулы в поездку.",
+      "statusMp4Ready": "Демо 1 мин",
+      "statusStoryboard": "Сценарий в 6 сценах",
       "captionTrackLabel": "Русские субтитры",
+      "captionsOn": "Субтитры: ВКЛ",
+      "captionsOff": "Субтитры: ВЫКЛ",
       "voiceLabel": "Текст",
       "visualLabel": "В кадре"
     },
@@ -247,7 +251,7 @@
     "description": "Ein Spiegel-Selfie in Telegram genügt: vier direkte Zeilen Stilkritik und ein Kleiderschrank, der sich nebenbei selbst aufbaut. Private Preview auf Einladung.",
     "nav": {
       "how": "Methode",
-      "video": "In 45 Sek.",
+      "video": "1-Min-Demo",
       "privacy": "Datenschutz",
       "waitlist": "Einladung"
     },
@@ -256,7 +260,7 @@
       "h1": "Vier ehrliche Zeilen zu deinem Outfit. Ohne Einrichtung.",
       "lead": "Kleiderschrank-Apps verlangen erst hundert Fotos von Bügeln, bevor sie helfen. Sprezzo läuft in Telegram: ein Foto vor dem Ausgehen, eine direkte Rückmeldung — und dein echter Schrank entsteht still im Hintergrund.",
       "ctaPrimary": "Einladung anfragen",
-      "ctaSecondary": "45-Sekunden-Demo ansehen",
+      "ctaSecondary": "1-Minuten-Demo ansehen",
       "proofs": [
         "Keine Fragebögen, kein manuelles Pflegen",
         "Keine Schmeichelei, keine Kauf-Links",
@@ -302,12 +306,14 @@
       ]
     },
     "video": {
-      "kicker": "02 · In 45 Sekunden",
+      "kicker": "02 · 1-Minuten-Demo",
       "h2": "Ein Morgen mit Sprezzo",
-      "sub": "Sechs kurze Abschnitte vom Spiegelfoto bis zur Reisekapsel. Sprechertext und WebVTT-Untertitel auf Deutsch, Englisch und Russisch.",
-      "statusMp4Ready": "45s Film · WebVTT-Untertitel",
-      "statusStoryboard": "Ablauf in 6 Abschnitten · DE / EN / RU",
+      "sub": "Sechs kurze Szenen — vom Morgenfoto vor dem Spiegel bis zur Reisekapsel.",
+      "statusMp4Ready": "1-Minuten-Demo",
+      "statusStoryboard": "Ablauf in 6 Szenen",
       "captionTrackLabel": "Deutsche Untertitel",
+      "captionsOn": "Untertitel: AN",
+      "captionsOff": "Untertitel: AUS",
       "voiceLabel": "Text",
       "visualLabel": "Im Bild"
     },

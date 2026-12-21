@@ -1,19 +1,18 @@
 {
   "project": "Sprezzo",
   "domain": "sprezzo.app",
-  "version": "1.0.0",
-  "durationSeconds": 45,
-  "aspectRatios": ["16:9", "9:16"],
+  "version": "2.0.0",
+  "durationSeconds": 60,
+  "aspectRatios": ["16:9"],
   "visualDirection": {
     "palette": {
-      "parchment": "#f6f1e7",
-      "surface": "#fbf8f2",
-      "ink": "#2c221b",
-      "muted": "#6c5b4d",
-      "brass": "#b58214"
+      "parchment": "#f5f0e6",
+      "surface": "#ede6d8",
+      "ink": "#1c1714",
+      "muted": "#6e6156",
+      "brass": "#9f6e10"
     },
-    "aesthetic": "Tailor's Ledger — warm architectural daylight, quiet sartorial studio, clean wool and linen textures, zero neon or hype gradients.",
-    "avatarDirection": "Calm, articulate editorial wardrobe advisor in late 30s wearing an unstructured navy wool blazer over a crisp off-white knit, framed medium close-up against warm travertine/linen studio backdrop, natural micro-gestures, conversational pacing (~135 WPM)."
+    "aesthetic": "Editorial print motion graphics — flat ink-and-gouache sartorial illustrations on warm linen, Lora serif & JetBrains Mono typography, zero real photos, zero faces."
   },
   "locales": {
     "en": {
@@ -21,56 +20,56 @@
       "outputFile": "sprezzo-promo-en.mp4",
       "captionFile": "sprezzo-promo-en.vtt",
       "posterFile": "video-poster-en.svg",
-      "voiceProfile": "Warm, articulate International/British English studio voice, dry wit, calm editorial cadence, zero sales hype.",
-      "avatarPrompt": "Editorial stylist host in an unstructured navy wool blazer and ivory knit shirt, warm sunlit architectural studio with cream plaster wall, 35mm shallow depth of field, calm direct eye contact, natural pacing.",
+      "voiceProfile": "Calm, warm, unhurried studio narrator at natural 1.0x pace.",
+      "avatarPrompt": "Flat ink-and-gouache editorial menswear illustrations on warm linen (#F5F0E6) with crisp typographic motion graphics.",
       "scenes": [
         {
           "id": "S1",
           "start": "00:00.000",
-          "end": "00:07.000",
-          "visual": "Medium close-up of avatar host in warm sunlit studio. Subtle brass lower-third: 'SPREZZO · PRIVATE PREVIEW'.",
+          "end": "00:10.000",
+          "visual": "Editorial opening spread: Sprezzo monogram, serif headline, and menswear ink-and-gouache illustration.",
           "onScreenText": "Zero questionnaires. Zero flattery.",
-          "voiceover": "Most wardrobe apps ask you to photograph a hundred hangers before saying anything useful. Sprezzo starts with one morning mirror selfie."
+          "voiceover": "Most wardrobe apps ask you to photograph a hundred hangers before saying anything useful. Sprezzo starts with one morning photo in front of the mirror."
         },
         {
           "id": "S2",
-          "start": "00:07.000",
-          "end": "00:16.000",
-          "visual": "Split screen: Telegram chat sending a full-length mirror selfie with caption 'office, +12°C'. A 4-line Critique 2.0 card slides in smoothly.",
-          "onScreenText": "Critique 2.0 · Score 8/10",
-          "voiceover": "Send a photo in Telegram. In seconds you get an honest four-line critique: what works, the one real constraint, and one concrete swap from clothes you already own."
+          "start": "00:10.000",
+          "end": "00:22.000",
+          "visual": "Telegram chat frame paired with an unboxed Critique 2.0 specimen and animated 8 / 10 score.",
+          "onScreenText": "Critique 2.0 · 8 / 10",
+          "voiceover": "Send a full-length photo in Telegram. A few seconds later you get four honest lines: what holds the outfit together, the single weak point, and one concrete swap from clothes you already own."
         },
         {
           "id": "S3",
-          "start": "00:16.000",
-          "end": "00:25.000",
-          "visual": "Overlay of Sprezzo Mini App Tailor's Ledger showing auto-extracted garments JCKT-001 and PANT-001 with 1-tap confirm button.",
-          "onScreenText": "Passive Closet · 1-Tap Confirm",
-          "voiceover": "Every outfit quietly builds your digital closet in the background. Confirm items in one tap—no manual tagging, no shopping links pushed at you."
+          "start": "00:22.000",
+          "end": "00:34.000",
+          "visual": "Outfit illustration with brass callout lines feeding a 1-tap passive wardrobe ledger.",
+          "onScreenText": "Passive closet · 1-tap confirm",
+          "voiceover": "Every outfit quietly builds your real closet in the background. Confirm the pieces you wear in one tap—no manual tagging, no setup weekend, and no shopping links pushed at you."
         },
         {
           "id": "S4",
-          "start": "00:25.000",
-          "end": "00:33.000",
-          "visual": "Quick UI montage of /outfit, /capsule 3 business trip rain, and /digest cards labeled 'Tier 0 · $0'.",
+          "start": "00:34.000",
+          "end": "00:44.000",
+          "visual": "Five-piece travel capsule flatlay illustration paired with /capsule 3-day itinerary and chat style note.",
           "onScreenText": "/outfit · /capsule · /digest",
-          "voiceover": "Ask for daily outfits, a three-day travel capsule, or a weekly digest of underworn pieces—all generated deterministically from your real wardrobe."
+          "voiceover": "Whenever you need it, ask for a daily outfit, a three-day travel capsule, or forgotten pieces—built strictly from clothes already hanging in your wardrobe."
         },
         {
           "id": "S5",
-          "start": "00:33.000",
-          "end": "00:40.000",
-          "visual": "Clean privacy ledger graphic: EXIF/GPS stripped, zero facial recognition, 1-click /delete_me.",
-          "onScreenText": "Zero-EXIF · No Face ID · 1-Click Delete",
-          "voiceover": "EXIF and GPS metadata are stripped before storage. Zero facial recognition, zero model training on your photos, and one-click deletion anytime."
+          "start": "00:44.000",
+          "end": "00:53.000",
+          "visual": "Dark espresso privacy plate with animated horizontal brass wipe erasing GPS and camera metadata.",
+          "onScreenText": "Zero EXIF · No Face ID · /delete_me",
+          "voiceover": "Camera metadata and GPS location are stripped before anything is saved. No facial recognition, no model training on your photos, and full deletion in one command."
         },
         {
           "id": "S6",
-          "start": "00:40.000",
-          "end": "00:45.000",
-          "visual": "Return to host; gentle fade to parchment end-card with Sprezzo wordmark and sprezzo.app.",
-          "onScreenText": "sprezzo.app — Request Private Preview Access",
-          "voiceover": "Sprezzo is in private preview by invitation. Join the waitlist at sprezzo.app."
+          "start": "00:53.000",
+          "end": "01:00.000",
+          "visual": "Warm linen closing plate with Sprezzo emblem, wordmark, and sprezzo.app.",
+          "onScreenText": "sprezzo.app — Private Preview",
+          "voiceover": "Sprezzo is open in private preview by invitation. Leave your email on the waitlist at sprezzo.app."
         }
       ]
     },
@@ -79,56 +78,56 @@
       "outputFile": "sprezzo-promo-ru.mp4",
       "captionFile": "sprezzo-promo-ru.vtt",
       "posterFile": "video-poster-ru.svg",
-      "voiceProfile": "Спокойный, интеллигентный голос на естественном русском языке, уверенная редакционная подача, без рекламного пафоса.",
-      "avatarPrompt": "Ведущий-стилист в мягком тёмно-синем шерстяном блейзере и молочном трикотаже, тёплая студия с дневным светом и фактурной светлой стеной, 35мм кинооптика, спокойный прямой взгляд.",
+      "voiceProfile": "Спокойный, тёплый дикторский голос в естественном темпе 1.0x без спешки.",
+      "avatarPrompt": "Редакционные иллюстрации одежды тушью и гуашью на тёплом льне (#F5F0E6) и типографская анимация.",
       "scenes": [
         {
           "id": "S1",
           "start": "00:00.000",
-          "end": "00:07.000",
-          "visual": "Средний план ведущего в тёплой дневной студии. Латунный титр: 'SPREZZO · PRIVATE PREVIEW'.",
+          "end": "00:10.000",
+          "visual": "Заглавный разворот: логотип Sprezzo, наборный заголовок и иллюстрация образа.",
           "onScreenText": "Без анкет. Без лести.",
-          "voiceover": "Большинство гардеробных приложений требуют сфотографировать сто вешалок, прежде чем дать совет. Sprezzo начинает с одного утреннего селфи."
+          "voiceover": "Большинство приложений для гардероба просят сначала сфотографировать сотню вешалок. Sprezzo работает иначе — всё начинается с одного утреннего фото у зеркала."
         },
         {
           "id": "S2",
-          "start": "00:07.000",
-          "end": "00:16.000",
-          "visual": "Сплит-экран: в Telegram отправляется фото в полный рост с подписью «офис, +12». Плавно появляется карточка «Критика 2.0».",
-          "onScreenText": "Критика 2.0 · Оценка 8/10",
-          "voiceover": "Отправь фото в Telegram. Через секунды получишь честный разбор в четырёх строках: что работает, главное ограничение и одну конкретную замену из твоих же вещей."
+          "start": "00:10.000",
+          "end": "00:22.000",
+          "visual": "Чат в Telegram рядом с редакционным разбором «Критика 2.0» и оценкой 8 / 10.",
+          "onScreenText": "Критика 2.0 · 8 / 10",
+          "voiceover": "Присылаешь снимок в Telegram — и через пару секунд получаешь четыре честные строки: что держит образ, где слабое место и одну конкретную замену из твоих же вещей."
         },
         {
           "id": "S3",
-          "start": "00:16.000",
-          "end": "00:25.000",
-          "visual": "Интерфейс Mini App Tailor's Ledger: автоматически распознанные вещи JCKT-001 и PANT-001 с кнопкой подтверждения в 1 тап.",
-          "onScreenText": "Пассивный шкаф · Подтверждение в 1 тап",
-          "voiceover": "Каждый образ тихо наполняет твой цифровой шкаф в фоне. Подтверждаешь вещь в один тап — без ручных тегов и без навязывания покупок."
+          "start": "00:22.000",
+          "end": "00:34.000",
+          "visual": "Силуэт образа с выносками и архив шкафа с подтверждением вещей в одно касание.",
+          "onScreenText": "Пассивный шкаф · Одно касание",
+          "voiceover": "Каждый образ незаметно собирает твой реальный шкаф. Подтверждаешь вещи в одно касание — без ручных тегов, анкет и навязчивых ссылок на магазины."
         },
         {
           "id": "S4",
-          "start": "00:25.000",
-          "end": "00:33.000",
-          "visual": "Монтаж команд /outfit, /capsule 3 командировка дождь и /digest с пометкой «Tier 0 · $0».",
+          "start": "00:34.000",
+          "end": "00:44.000",
+          "visual": "Иллюстрация капсулы из пяти вещей и команда /capsule на три дня с настройкой стиля в чате.",
           "onScreenText": "/outfit · /capsule · /digest",
-          "voiceover": "Запрашивай образы на день, капсулу на три дня в командировку или еженедельный дайджест забытых вещей — строго из твоего реального гардероба."
+          "voiceover": "Когда нужно, просишь образ на день, капсулу на три дня в поездку или подборку забытых вещей — строго из того, что уже висит в твоём шкафу."
         },
         {
           "id": "S5",
-          "start": "00:33.000",
-          "end": "00:40.000",
-          "visual": "Схема приватности: EXIF/GPS вырезаются, нет распознавания лиц, /delete_me в 1 клик.",
-          "onScreenText": "Zero-EXIF · Без Face ID · /delete_me",
-          "voiceover": "EXIF и GPS вырезаются до сохранения. Никакого распознавания лиц, никакого обучения моделей на твоих фото и полное удаление в один клик."
+          "start": "00:44.000",
+          "end": "00:53.000",
+          "visual": "Тёмная эспрессо-табличка приватности с анимацией стирания метаданных камеры и GPS.",
+          "onScreenText": "Без EXIF · Без Face ID · /delete_me",
+          "voiceover": "Метаданные камеры и геолокация стираются ещё до сохранения. Никакого распознавания лиц, никакого обучения на твоих снимках — и полное удаление одной командой."
         },
         {
           "id": "S6",
-          "start": "00:40.000",
-          "end": "00:45.000",
-          "visual": "Возврат к ведущему; финальная карточка в цвете пергамента с логотипом Sprezzo и адресом sprezzo.app.",
-          "onScreenText": "sprezzo.app — Запросить приглашение",
-          "voiceover": "Сейчас Sprezzo открыт в закрытом превью по приглашениям. Оставь почту в листе ожидания на sprezzo.app."
+          "start": "00:53.000",
+          "end": "01:00.000",
+          "visual": "Финальная льняная карточка с монограммой Sprezzo и адресом sprezzo.app.",
+          "onScreenText": "sprezzo.app — Закрытое превью",
+          "voiceover": "Сейчас Sprezzo открыт в закрытом превью по приглашениям. Оставь почту в листе ожидания прямо на этой странице."
         }
       ]
     },
@@ -137,56 +136,56 @@
       "outputFile": "sprezzo-promo-de.mp4",
       "captionFile": "sprezzo-promo-de.vtt",
       "posterFile": "video-poster-de.svg",
-      "voiceProfile": "Ruhige, gebildete deutschsprachige Studio-Stimme (Hochdeutsch), sachlich-editorial, ohne Werbe-Pathos.",
-      "avatarPrompt": "Editorial-Stilberater in einem unstrukturierten marineblauen Wollblazer über cremefarbenem Feinstrick, sonniges Architekturstudio mit warmem Kalkputz, 35mm Schärfentiefe, ruhiger direkter Blick.",
+      "voiceProfile": "Ruhige, warme Studio-Stimme im natürlichen 1.0x-Sprechtempo.",
+      "avatarPrompt": "Redaktionelle Tusche-und-Gouache-Illustrationen auf warmem Leinen (#F5F0E6) mit ruhiger Typografie-Animation.",
       "scenes": [
         {
           "id": "S1",
           "start": "00:00.000",
-          "end": "00:07.000",
-          "visual": "Halbnahe des Hosts im warmen Tageslichtstudio. Messing-Bauchbinde: 'SPREZZO · PRIVATE PREVIEW'.",
+          "end": "00:10.000",
+          "visual": "Redaktioneller Auftakt: Sprezzo-Monogramm, Serif-Titel und Menswear-Illustration.",
           "onScreenText": "Keine Fragebögen. Keine Schmeichelei.",
-          "voiceover": "Die meisten Kleiderschrank-Apps verlangen hundert Kleiderbügel-Fotos, bevor sie helfen. Sprezzo beginnt mit einem einzigen Morgen-Selfie."
+          "voiceover": "Die meisten Kleiderschrank-Apps verlangen erst hundert Fotos von Kleiderbügeln, bevor sie helfen. Sprezzo beginnt mit einem einzigen Morgenfoto vor dem Spiegel."
         },
         {
           "id": "S2",
-          "start": "00:07.000",
-          "end": "00:16.000",
-          "visual": "Split-Screen: Ein Ganzkörper-Selfie wird in Telegram mit 'Büro, +12 °C' gesendet. Die vierzeilige Kritik-2.0-Karte erscheint.",
-          "onScreenText": "Kritik 2.0 · Bewertung 8/10",
-          "voiceover": "Sende ein Foto in Telegram. In Sekunden bekommst du eine ehrliche Vier-Zeilen-Kritik: was wirkt, wo der echte Engpass liegt und einen konkreten Tausch aus deinem eigenen Schrank."
+          "start": "00:10.000",
+          "end": "00:22.000",
+          "visual": "Telegram-Chat neben dem Beispiel-Feedback Kritik 2.0 mit animierter Wertung 8 / 10.",
+          "onScreenText": "Kritik 2.0 · 8 / 10",
+          "voiceover": "Sende ein Ganzkörper-Foto in Telegram. Wenige Sekunden später erhältst du vier ehrliche Zeilen: was trägt, wo die Schwachstelle liegt und einen konkreten Tausch aus deinem eigenen Schrank."
         },
         {
           "id": "S3",
-          "start": "00:16.000",
-          "end": "00:25.000",
-          "visual": "Ansicht der Sprezzo Mini App Tailor's Ledger mit automatisch erkannten Teilen JCKT-001 und PANT-001 samt 1-Tipp-Bestätigung.",
-          "onScreenText": "Passiver Schrank · 1-Tipp-Bestätigung",
-          "voiceover": "Jedes Outfit füllt deine digitale Garderobe automatisch im Hintergrund. Ein Tipp zum Bestätigen — kein manuelles Tagging, kein Kauf-Druck."
+          "start": "00:22.000",
+          "end": "00:34.000",
+          "visual": "Outfit-Illustration mit feinen Messing-Linien und Bestätigung per Tipp im Kleiderschrank-Archiv.",
+          "onScreenText": "Passiver Schrank · Ein Tipp",
+          "voiceover": "Jedes Outfit füllt deinen echten Kleiderschrank ganz nebenbei im Hintergrund. Ein Tipp zum Bestätigen — ohne manuelles Sortieren und ohne Kauf-Links."
         },
         {
           "id": "S4",
-          "start": "00:25.000",
-          "end": "00:33.000",
-          "visual": "UI-Montage von /outfit, /capsule 3 Geschäftsreise Regen und /digest mit dem Hinweis 'Tier 0 · $0'.",
+          "start": "00:34.000",
+          "end": "00:44.000",
+          "visual": "Flatlay-Illustration einer 3-Tage-Reisekapsel mit /capsule-Plan und Stil-Hinweis im Chat.",
           "onScreenText": "/outfit · /capsule · /digest",
-          "voiceover": "Hol dir tägliche Outfit-Ideen, eine Drei-Tage-Reisekapsel oder deinen Wochen-Digest selten getragener Stücke — rein aus deiner echten Garderobe."
+          "voiceover": "Hol dir auf Zuruf ein Tages-Outfit, eine Drei-Tage-Reisekapsel oder vergessene Lieblingsstücke — ausschließlich aus Kleidung, die du bereits besitzt."
         },
         {
           "id": "S5",
-          "start": "00:33.000",
-          "end": "00:40.000",
-          "visual": "Datenschutz-Tafel: EXIF/GPS entfernt, keine Gesichtserkennung, 1-Klick-/delete_me.",
-          "onScreenText": "Zero-EXIF · Kein Face ID · 1-Klick-Löschung",
-          "voiceover": "EXIF- und GPS-Daten werden vor dem Speichern entfernt. Keine Gesichtserkennung, kein Modell-Training auf deinen Fotos und vollständige Löschung mit einem Klick."
+          "start": "00:44.000",
+          "end": "00:53.000",
+          "visual": "Dunkle Datenschutz-Tafel mit animiertem Löschen von Kamera- und Standortdaten.",
+          "onScreenText": "Kein EXIF · Kein Face ID · /delete_me",
+          "voiceover": "Kamera- und Standortdaten werden noch vor dem Speichern entfernt. Keine Gesichtserkennung, kein Training auf deinen Fotos und vollständige Löschung mit einem Befehl."
         },
         {
           "id": "S6",
-          "start": "00:40.000",
-          "end": "00:45.000",
-          "visual": "Rückkehr zum Host; ruhige Endkarte auf Pergamentton mit Sprezzo-Wortmarke und sprezzo.app.",
-          "onScreenText": "sprezzo.app — Private-Preview-Zugang anfragen",
-          "voiceover": "Sprezzo läuft im geschlossenen Private Preview auf Einladung. Trag dich jetzt auf der Warteliste unter sprezzo.app ein."
+          "start": "00:53.000",
+          "end": "01:00.000",
+          "visual": "Ruhige Endkarte auf warmem Leinen mit Sprezzo-Zeichen und sprezzo.app.",
+          "onScreenText": "sprezzo.app — Private Preview",
+          "voiceover": "Sprezzo läuft im geschlossenen Private Preview auf Einladung. Trag deine E-Mail-Adresse auf der Warteliste unter sprezzo.app ein."
         }
       ]
     }

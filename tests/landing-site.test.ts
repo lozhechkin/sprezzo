@@ -88,6 +88,7 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
       expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://sprezzo.app/" />');
       expect(html).toContain(`data-video-slot="${spec.lang}"`);
       expect(html).toContain(`<source src="/assets/videos/sprezzo-promo-${spec.lang}.mp4" type="video/mp4" />`);
+      expect(html).toContain('data-caption-toggle');
       expect(html).toContain(`data-waitlist-form`);
       expect(html).toContain(`data-locale="${spec.lang}"`);
 
@@ -100,6 +101,14 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
 
       // LDS v1 editorial copy hygiene: no internal engineering jargon or exposed director notes on user-facing landing
       expect(html).not.toMatch(/FinOps|Progressive Disclosure|tenant_id|Circuit Breaker|HMAC-signed|Shot direction/i);
+
+      // Per-language copy hygiene: each localized page stays focused on its own language (only quiet nav/footer EN|RU|DE switcher)
+      const mainMatch = html.match(/<main[\s\S]*?<\/main>/i);
+      expect(mainMatch).not.toBeNull();
+      const mainHtml = mainMatch![0];
+      expect(mainHtml).not.toMatch(
+        /English,\s*Russian|Englisch\s+und\s+Russisch|на\s+русском,\s*английском|EN\s*\/\s*RU\s*\/\s*DE/i
+      );
     }
 
     // LDS v1 Anti-Slop CSS guardrails: no gradients, blur, drop shadows, or pill eyebrow badges
@@ -130,7 +139,7 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
       durationSeconds: number;
       locales: Record<string, { voiceProfile: string; avatarPrompt: string; scenes: Array<{ id: string; voiceover: string }> }>;
     };
-    expect(videoSpec.durationSeconds).toBe(45);
+    expect(videoSpec.durationSeconds).toBe(60);
     for (const loc of ['en', 'ru', 'de']) {
       expect(videoSpec.locales[loc]!.scenes.length).toBe(6);
       expect(videoSpec.locales[loc]!.avatarPrompt.length).toBeGreaterThan(40);
@@ -138,8 +147,8 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
 
       const vtt = readFileSync(resolve(distRoot, `assets/videos/sprezzo-promo-${loc}.vtt`), 'utf-8');
       expect(vtt.startsWith('WEBVTT')).toBe(true);
-      expect(vtt).toContain('00:00.000 --> 00:07.000');
-      expect(vtt).toContain('00:40.000 --> 00:45.000');
+      expect(vtt).toContain('00:00.000 --> 00:10.000');
+      expect(vtt).toContain('00:53.000 --> 01:00.000');
     }
   });
 

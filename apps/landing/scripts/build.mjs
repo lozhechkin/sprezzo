@@ -31,10 +31,10 @@ function buildWebVtt(scenes) {
 function buildPosterSvg(localeKey, localeCopy, videoLocale) {
   const kicker =
     localeKey === 'ru'
-      ? 'SPREZZO.APP · 45 СЕК'
+      ? 'SPREZZO.APP · 60 СЕК'
       : localeKey === 'de'
-        ? 'SPREZZO.APP · 45 SEK.'
-        : 'SPREZZO.APP · 45 SEC';
+        ? 'SPREZZO.APP · 60 SEK.'
+        : 'SPREZZO.APP · 60 SEC';
   const headline = videoLocale.scenes[0]?.onScreenText || localeCopy.hero.h1;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="${esc(localeCopy.video.h2)}">
@@ -59,7 +59,7 @@ function buildOgSvg() {
   <text x="84" y="254" fill="#1c1714" font-family="Georgia, 'Times New Roman', serif" font-size="78" font-weight="400">Sprezzo</text>
   <text x="84" y="332" fill="#1c1714" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="400">Four honest lines on what you are wearing.</text>
   <text x="84" y="388" fill="#4a4038" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="22">One morning mirror photo in Telegram. A wardrobe that builds itself.</text>
-  <text x="84" y="570" fill="#6e6156" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">sprezzo.app · EN / RU / DE · MIT Open Source</text>
+  <text x="84" y="570" fill="#6e6156" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">sprezzo.app · Private Preview · MIT Open Source</text>
 </svg>
 `;
 }
@@ -118,6 +118,10 @@ function renderHtml(copy, videoLocale, hasMp4) {
                 <track kind="captions" src="${esc(vttUrl)}" srclang="${esc(copy.lang)}" label="${esc(copy.video.captionTrackLabel)}" default />
               </video>
             </div>`
+    : '';
+
+  const captionToggleHtml = hasMp4
+    ? `<button type="button" class="caption-toggle mono" data-caption-toggle data-label-on="${esc(copy.video.captionsOn)}" data-label-off="${esc(copy.video.captionsOff)}" aria-pressed="true">${esc(copy.video.captionsOn)}</button>`
     : '';
 
   const sceneTabsHtml = videoLocale.scenes
@@ -251,7 +255,10 @@ function renderHtml(copy, videoLocale, hasMp4) {
             ${videoStageHtml}
             <div class="script-bar">
               <span class="mono">${esc(hasMp4 ? copy.video.statusMp4Ready : copy.video.statusStoryboard)}</span>
-              <a class="mono" href="${esc(vttUrl)}">WebVTT (${esc(copy.lang.toUpperCase())})</a>
+              <div class="script-bar-actions">
+                ${captionToggleHtml}
+                <a class="mono" href="${esc(vttUrl)}">WebVTT</a>
+              </div>
             </div>
             <div class="scene-tabs" role="tablist" aria-label="Walkthrough beats">
               ${sceneTabsHtml}
