@@ -4,8 +4,13 @@
     "ogLocale": "en_US",
     "path": "/",
     "canonical": "https://sprezzo.app/",
-    "title": "Sprezzo — You probably already own a better outfit",
-    "description": "Send a mirror selfie in Telegram. Get one concrete change today, while Sprezzo gradually learns your real wardrobe. Free during early access, no shopping links.",
+    "title": "Sprezzo — Honest outfit feedback in Telegram",
+    "description": "Send one morning mirror photo in Telegram for honest outfit feedback. No wardrobe setup — Sprezzo learns your closet passively. Free early access.",
+    "seo": {
+      "ogImageAlt": "Sprezzo — Before (5/10) and After (8/10) mirror outfit feedback in Telegram",
+      "videoAriaLabel": "60-second walkthrough of Sprezzo outfit feedback and passive closet in Telegram",
+      "offerDescription": "Free early access waitlist for Sprezzo in Telegram (invite-only preview, no subscription required)."
+    },
     "a11y": {
       "brandLogoAlt": "Sprezzo logo",
       "primaryNav": "Primary navigation",
@@ -260,8 +265,13 @@
     "ogLocale": "ru_RU",
     "path": "/ru/",
     "canonical": "https://sprezzo.app/ru/",
-    "title": "Sprezzo — В твоём шкафу уже есть образ получше",
-    "description": "Пришли фото у зеркала в Telegram. Sprezzo подскажет, что поправить сегодня, и постепенно запоминает твои вещи. Бесплатный ранний доступ без ссылок на магазины.",
+    "title": "Sprezzo — Честный разбор образа в Telegram",
+    "description": "Пришли одно утреннее фото у зеркала в Telegram и получи честный разбор образа. Без разбора шкафа на старте — Sprezzo сам запоминает твои вещи.",
+    "seo": {
+      "ogImageAlt": "Sprezzo — пример «До» (5/10) и «После» (8/10) честного разбора образа в Telegram",
+      "videoAriaLabel": "Минутное видеодемо Sprezzo: разбор утреннего фото и пассивный гардероб в Telegram",
+      "offerDescription": "Бесплатный ранний доступ к Sprezzo в Telegram по приглашениям (без подписки и привязки карты)."
+    },
     "a11y": {
       "brandLogoAlt": "Логотип Sprezzo",
       "primaryNav": "Основная навигация",
@@ -516,8 +526,13 @@
     "ogLocale": "de_DE",
     "path": "/de/",
     "canonical": "https://sprezzo.app/de/",
-    "title": "Sprezzo — Ein besseres Outfit hängt wahrscheinlich schon in deinem Schrank",
-    "description": "Sende morgens ein Spiegelfoto in Telegram. Bekomme heute einen konkreten Tipp, während Sprezzo nach und nach deine Garderobe kennenlernt. Kostenlos im Early Access.",
+    "title": "Sprezzo — Ehrliches Outfit-Feedback in Telegram",
+    "description": "Ein morgendliches Spiegelfoto in Telegram genügt für ehrliches Outfit-Feedback. Kein Schrank-Katalog nötig — Sprezzo lernt deine Garderobe nebenbei.",
+    "seo": {
+      "ogImageAlt": "Sprezzo — Vorher (5/10) und Nachher (8/10) Outfit-Feedback im Spiegel per Telegram",
+      "videoAriaLabel": "60-Sekunden-Demo von Sprezzo: Outfit-Feedback und Schrank-Gedächtnis in Telegram",
+      "offerDescription": "Kostenloser Early Access auf Einladung für Sprezzo in Telegram (ohne Abo, ohne Karte)."
+    },
     "a11y": {
       "brandLogoAlt": "Sprezzo-Logo",
       "primaryNav": "Hauptnavigation",
