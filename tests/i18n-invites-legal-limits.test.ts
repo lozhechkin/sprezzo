@@ -752,7 +752,7 @@ describe('RU/EN/DE i18n, Referral Invite Graph, Legal Consent Gate, Admin Bans &
     const env = makeEnv(db, media, {
       INVITE_ONLY_MODE: 'true',
       ADMIN_TELEGRAM_USER_IDS: '9001',
-      TELEGRAM_BOT_USERNAME: 'SpezzoBot',
+      TELEGRAM_BOT_USERNAME: 'SprezzoBot',
     });
     const sent: string[] = [];
     const tg: TelegramClient = {
@@ -788,7 +788,7 @@ describe('RU/EN/DE i18n, Referral Invite Graph, Legal Consent Gate, Admin Bans &
     expect(adminRes.action).toBe('admin_invite_created');
     expect(sent[sent.length - 1]).toContain('FRIENDS-1');
     expect(sent[sent.length - 1]).toContain('0/15');
-    expect(sent[sent.length - 1]).toContain('https://t.me/SpezzoBot?start=FRIENDS-1');
+    expect(sent[sent.length - 1]).toContain('https://t.me/SprezzoBot?start=FRIENDS-1');
 
     // Duplicate custom code returns friendly error instead of throwing
     const dupRes = await handleTelegramUpdate({

@@ -9,7 +9,7 @@ const srcDir = join(rootDir, 'src');
 const videoDir = join(rootDir, 'video');
 const distDir = join(rootDir, 'dist');
 
-const TELEGRAM_BOT_URL = 'https://t.me/SpezzoBot';
+const TELEGRAM_BOT_URL = 'https://t.me/SprezzoBot';
 
 function esc(str) {
   return String(str)

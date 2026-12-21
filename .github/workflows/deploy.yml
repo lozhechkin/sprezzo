@@ -58,6 +58,7 @@ jobs:
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           MINIAPP_URL: ${{ vars.MINIAPP_URL }}
           TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME || '' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           INVITE_ONLY_MODE: ${{ vars.INVITE_ONLY_MODE || '' }}
           ADMIN_TELEGRAM_USER_IDS: ${{ secrets.ADMIN_TELEGRAM_USER_IDS }}
           APPLY_MIGRATIONS: "true"
