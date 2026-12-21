@@ -87,7 +87,9 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
       expect(html).toContain('<link rel="alternate" hreflang="de" href="https://sprezzo.app/de/" />');
       expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://sprezzo.app/" />');
       expect(html).toContain(`data-video-slot="${spec.lang}"`);
-      expect(html).toContain(`<source src="/assets/videos/sprezzo-promo-${spec.lang}.mp4" type="video/mp4" />`);
+      expect(html).toMatch(
+        new RegExp(`<source src="/assets/videos/sprezzo-promo-${spec.lang}\\.mp4\\?v=[0-9a-f]{8}" type="video/mp4" />`)
+      );
       expect(html).toContain('data-caption-toggle');
       expect(html).toContain(`data-waitlist-form`);
       expect(html).toContain(`data-locale="${spec.lang}"`);

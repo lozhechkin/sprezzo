@@ -64,7 +64,11 @@ function buildOgSvg() {
 `;
 }
 
-function renderHtml(copy, videoLocale, hasMp4) {
+function shortHash(filePath) {
+  return createHash('sha256').update(readFileSync(filePath)).digest('hex').slice(0, 8);
+}
+
+function renderHtml(copy, videoLocale, hasMp4, v) {
   const langs = [
     { code: 'en', label: 'EN', href: '/' },
     { code: 'ru', label: 'RU', href: '/ru/' },
@@ -106,9 +110,9 @@ function renderHtml(copy, videoLocale, hasMp4) {
     )
     .join('\n              ');
 
-  const posterUrl = `/assets/${videoLocale.posterFile}`;
-  const videoUrl = `/assets/videos/${videoLocale.outputFile}`;
-  const vttUrl = `/assets/videos/${videoLocale.captionFile}`;
+  const posterUrl = `/assets/${videoLocale.posterFile}?v=${v.poster}`;
+  const videoUrl = `/assets/videos/${videoLocale.outputFile}?v=${v.video}`;
+  const vttUrl = `/assets/videos/${videoLocale.captionFile}?v=${v.vtt}`;
 
   // Only render a <video> player when an actual MP4 asset exists; never fake a player with an SVG play triangle.
   const videoStageHtml = hasMp4
@@ -159,7 +163,7 @@ function renderHtml(copy, videoLocale, hasMp4) {
     <meta property="og:url" content="${esc(copy.canonical)}" />
     <meta property="og:image" content="https://sprezzo.app/assets/og-sprezzo.svg" />
     <link rel="icon" type="image/png" href="/assets/favicon.png" />
-    <link rel="stylesheet" href="/assets/styles.css" />
+    <link rel="stylesheet" href="/assets/styles.css?v=${esc(v.css)}" />
   </head>
   <body>
     <header class="site-header">
@@ -347,7 +351,7 @@ function renderHtml(copy, videoLocale, hasMp4) {
       </div>
     </footer>
 
-    <script src="/assets/app.js" defer></script>
+    <script src="/assets/app.js?v=${esc(v.js)}" defer></script>
   </body>
 </html>
 `;
@@ -380,30 +384,34 @@ export function buildLanding() {
   }
   writeFileSync(join(distDir, 'assets', 'og-sprezzo.svg'), buildOgSvg(), 'utf-8');
 
+  const cssVer = shortHash(join(distDir, 'assets', 'styles.css'));
+  const jsVer = shortHash(join(distDir, 'assets', 'app.js'));
+
   // Generate localized WebVTT caption tracks, poster SVGs, copy any rendered MP4s, and emit HTML pages
   for (const localeKey of ['en', 'ru', 'de']) {
     const copy = locales[localeKey];
     const videoLocale = videoSpec.locales[localeKey];
 
-    writeFileSync(
-      join(distDir, 'assets', 'videos', videoLocale.captionFile),
-      buildWebVtt(videoLocale.scenes),
-      'utf-8'
-    );
+    const distVtt = join(distDir, 'assets', 'videos', videoLocale.captionFile);
+    writeFileSync(distVtt, buildWebVtt(videoLocale.scenes), 'utf-8');
 
-    writeFileSync(
-      join(distDir, 'assets', videoLocale.posterFile),
-      buildPosterSvg(localeKey, copy, videoLocale),
-      'utf-8'
-    );
+    const distPoster = join(distDir, 'assets', videoLocale.posterFile);
+    writeFileSync(distPoster, buildPosterSvg(localeKey, copy, videoLocale), 'utf-8');
 
     const srcMp4 = join(srcDir, 'assets', 'videos', videoLocale.outputFile);
+    const distMp4 = join(distDir, 'assets', 'videos', videoLocale.outputFile);
     const hasMp4 = existsSync(srcMp4);
     if (hasMp4) {
-      copyFileSync(srcMp4, join(distDir, 'assets', 'videos', videoLocale.outputFile));
+      copyFileSync(srcMp4, distMp4);
     }
 
-    const html = renderHtml(copy, videoLocale, hasMp4);
+    const html = renderHtml(copy, videoLocale, hasMp4, {
+      css: cssVer,
+      js: jsVer,
+      poster: shortHash(distPoster),
+      vtt: shortHash(distVtt),
+      video: hasMp4 ? shortHash(distMp4) : 'none',
+    });
     const targetPath = localeKey === 'en' ? join(distDir, 'index.html') : join(distDir, localeKey, 'index.html');
     writeFileSync(targetPath, html, 'utf-8');
   }
