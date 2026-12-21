@@ -62,6 +62,12 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
       'assets/examples/dinner-before.jpg',
       'assets/examples/dinner-after.jpg',
       'assets/og-sprezzo.svg',
+      'assets/og-sprezzo-en.png',
+      'assets/og-sprezzo-ru.png',
+      'assets/og-sprezzo-de.png',
+      'assets/video-poster-en.png',
+      'assets/video-poster-ru.png',
+      'assets/video-poster-de.png',
       'assets/video-poster-en.svg',
       'assets/video-poster-ru.svg',
       'assets/video-poster-de.svg',
@@ -87,12 +93,67 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
     for (const spec of pageSpecs) {
       const html = readFileSync(resolve(distRoot, spec.rel), 'utf-8');
       expect(html).toContain(`<html lang="${spec.lang}">`);
+      expect(html).toContain('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />');
+      expect(html).not.toMatch(/noindex/i);
       expect(html).toContain(`<meta property="og:locale" content="${spec.ogLocale}" />`);
+      expect(html).toContain('<meta property="og:locale:alternate"');
       expect(html).toContain(`<link rel="canonical" href="${spec.canonical}" />`);
       expect(html).toContain('<link rel="alternate" hreflang="en" href="https://sprezzo.app/" />');
       expect(html).toContain('<link rel="alternate" hreflang="ru" href="https://sprezzo.app/ru/" />');
       expect(html).toContain('<link rel="alternate" hreflang="de" href="https://sprezzo.app/de/" />');
       expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://sprezzo.app/" />');
+
+      // SEO title (<= 60 chars) & meta description (<= 155 chars)
+      const titleMatch = html.match(/<title>([^<]+)<\/title>/);
+      expect(titleMatch).not.toBeNull();
+      expect(titleMatch![1]!.length).toBeGreaterThanOrEqual(20);
+      expect(titleMatch![1]!.length).toBeLessThanOrEqual(60);
+
+      const descMatch = html.match(/<meta name="description" content="([^"]+)" \/>/);
+      expect(descMatch).not.toBeNull();
+      expect(descMatch![1]!.length).toBeGreaterThanOrEqual(80);
+      expect(descMatch![1]!.length).toBeLessThanOrEqual(155);
+
+      // Raster PNG Open Graph + Twitter Card summary_large_image
+      expect(html).toMatch(new RegExp(`<meta property="og:image" content="https://sprezzo\\.app/assets/og-sprezzo-${spec.lang}\\.png\\?v=[0-9a-f]{8}" />`));
+      expect(html).toContain('<meta property="og:image:type" content="image/png" />');
+      expect(html).toContain('<meta property="og:image:width" content="1200" />');
+      expect(html).toContain('<meta property="og:image:height" content="630" />');
+      expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+      expect(html).toMatch(new RegExp(`<meta name="twitter:image" content="https://sprezzo\\.app/assets/og-sprezzo-${spec.lang}\\.png\\?v=[0-9a-f]{8}" />`));
+
+      // Valid JSON-LD structured data: SoftwareApplication + VideoObject + FAQPage
+      const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+      expect(ldMatch).not.toBeNull();
+      const ldJson = JSON.parse(ldMatch![1]!) as { '@context': string; '@graph': Array<Record<string, unknown>> };
+      expect(ldJson['@context']).toBe('https://schema.org');
+      const appNode = ldJson['@graph'].find((n) => n['@type'] === 'SoftwareApplication');
+      expect(appNode).toBeDefined();
+      expect(appNode?.name).toBe('Sprezzo');
+      expect(appNode?.installUrl).toBe('https://t.me/SprezzoBot');
+      expect((appNode?.offers as { price?: string })?.price).toBe('0');
+      const videoNode = ldJson['@graph'].find((n) => n['@type'] === 'VideoObject');
+      expect(videoNode).toBeDefined();
+      expect(videoNode?.duration).toBe('PT1M');
+      expect(String((videoNode?.thumbnailUrl as string[])?.[0])).toMatch(/video-poster-(en|ru|de)\.png\?v=[0-9a-f]{8}$/);
+      const faqNode = ldJson['@graph'].find((n) => n['@type'] === 'FAQPage');
+      expect((faqNode?.mainEntity as unknown[])?.length).toBe(5);
+
+      // Semantic heading hierarchy: exactly one <h1>, zero skipped heading levels
+      const headings = [...html.matchAll(/<h([1-6])\b/gi)].map((m) => Number(m[1]));
+      expect(headings.filter((h) => h === 1).length).toBe(1);
+      expect(headings[0]).toBe(1);
+      for (let i = 1; i < headings.length; i += 1) {
+        expect(headings[i]!).toBeLessThanOrEqual(headings[i - 1]! + 1);
+      }
+
+      // Every <img> has a non-empty alt attribute; <video> has width/height & aria-label
+      const imgTags = [...html.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]);
+      expect(imgTags.length).toBeGreaterThanOrEqual(7);
+      for (const tag of imgTags) {
+        expect(tag).toMatch(/\balt="[^"]+"/);
+      }
+      expect(html).toMatch(/<video\b[^>]*width="1280"[^>]*height="720"[^>]*aria-label="[^"]+"/);
       expect(html).toContain('class="ba-studio"');
       expect(html).toContain('data-example-tab="office"');
       expect(html).toContain('data-example-tab="weekend"');
@@ -126,8 +187,13 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
         expect(html).not.toContain('aria-label="Walkthrough');
       }
 
-      // Strict CSP hygiene: ZERO inline scripts and ZERO inline style attributes
-      expect(html).not.toMatch(/<script(?![^>]*\bsrc=)/i);
+      // Strict CSP hygiene: ZERO executable inline scripts (only JSON-LD data block allowed) and ZERO inline style attributes
+      const scriptOpenTags = [...html.matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]);
+      for (const tag of scriptOpenTags) {
+        const isExternal = /\bsrc="/i.test(tag);
+        const isJsonLd = /\btype="application\/ld\+json"/i.test(tag);
+        expect(isExternal || isJsonLd).toBe(true);
+      }
       expect(html).not.toMatch(/\sstyle="/i);
 
       // Public boundary hygiene: zero local filesystem paths, personal emails, or secret-like tokens
@@ -177,6 +243,11 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
 
     // Verify robots.txt & sitemap.xml
     const robots = readFileSync(resolve(distRoot, 'robots.txt'), 'utf-8');
+    expect(robots).toContain('User-agent: Googlebot');
+    expect(robots).toContain('User-agent: Google-Extended');
+    expect(robots).toContain('User-agent: *');
+    expect(robots).toContain('Allow: /');
+    expect(robots).not.toMatch(/Disallow:/i);
     expect(robots).toContain('Sitemap: https://sprezzo.app/sitemap.xml');
 
     const sitemap = readFileSync(resolve(distRoot, 'sitemap.xml'), 'utf-8');
@@ -184,6 +255,7 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
     expect(sitemap).toContain('https://sprezzo.app/ru/');
     expect(sitemap).toContain('https://sprezzo.app/de/');
     expect(sitemap).toContain('hreflang="x-default"');
+    expect((sitemap.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g) ?? []).length).toBe(3);
 
     // Verify generated WebVTT captions & 3-language video production spec
     const videoSpec = JSON.parse(readFileSync(resolve(process.cwd(), 'apps/landing/video/spec.json'), 'utf-8')) as {

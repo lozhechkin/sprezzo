@@ -91,6 +91,65 @@ function shortHash(filePath) {
   return createHash('sha256').update(readFileSync(filePath)).digest('hex').slice(0, 8);
 }
 
+function buildStructuredData(copy, videoLocale, ogImageUrl, posterPngUrl, videoUrl) {
+  const graph = [
+    {
+      '@type': 'SoftwareApplication',
+      '@id': `${copy.canonical}#app`,
+      name: 'Sprezzo',
+      url: copy.canonical,
+      applicationCategory: 'LifestyleApplication',
+      operatingSystem: 'Telegram, Web',
+      inLanguage: copy.lang,
+      description: copy.description,
+      image: ogImageUrl,
+      installUrl: TELEGRAM_BOT_URL,
+      sameAs: [TELEGRAM_BOT_URL, 'https://github.com/lozhechkin/sprezzo'],
+      isAccessibleForFree: true,
+      license: 'https://opensource.org/license/mit',
+      author: {
+        '@type': 'Person',
+        name: 'Alexander Lozhechkin',
+      },
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+        availability: 'https://schema.org/PreOrder',
+        url: `${copy.canonical}#waitlist`,
+        description: copy.seo.offerDescription,
+      },
+    },
+    {
+      '@type': 'VideoObject',
+      '@id': `${copy.canonical}#demo-video`,
+      name: `${copy.title} — ${copy.video.h2}`,
+      description: copy.video.sub,
+      thumbnailUrl: [posterPngUrl, ogImageUrl],
+      uploadDate: '2026-12-21T00:00:00Z',
+      duration: 'PT1M',
+      contentUrl: `https://sprezzo.app${videoUrl}`,
+      embedUrl: `${copy.canonical}#video`,
+      inLanguage: copy.lang,
+      isFamilyFriendly: true,
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': `${copy.canonical}#privacy-faq`,
+      inLanguage: copy.lang,
+      mainEntity: copy.privacy.faq.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.a,
+        },
+      })),
+    },
+  ];
+  return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
+}
+
 function renderHtml(copy, videoLocale, hasMp4, v) {
   const langs = [
     { code: 'en', label: 'EN', href: '/' },
@@ -141,14 +200,14 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
                       <span class="ba-tag">${esc(copy.demo.beforeLabel)}</span>
                       <span class="ba-score mono">${esc(sc.beforeScore)}</span>
                     </div>
-                    <img src="${esc(beforeSrc)}" alt="${esc(sc.beforeAlt)}" width="300" height="400" loading="${idx === 0 ? 'eager' : 'lazy'}" />
+                    <img src="${esc(beforeSrc)}" alt="${esc(sc.beforeAlt)}" width="300" height="400" loading="${idx === 0 ? 'eager' : 'lazy'}" decoding="async"${idx === 0 ? ' fetchpriority="high"' : ''} />
                   </figure>
                   <figure class="ba-shot ba-shot-after" data-ba-pick="after">
                     <div class="ba-shot-head">
                       <span class="ba-tag ba-tag-after">${esc(copy.demo.afterLabel)}</span>
                       <span class="ba-score ba-score-after mono">${esc(sc.afterScore)}</span>
                     </div>
-                    <img src="${esc(afterSrc)}" alt="${esc(sc.afterAlt)}" width="300" height="400" loading="${idx === 0 ? 'eager' : 'lazy'}" />
+                    <img src="${esc(afterSrc)}" alt="${esc(sc.afterAlt)}" width="300" height="400" loading="${idx === 0 ? 'eager' : 'lazy'}" decoding="async"${idx === 0 ? ' fetchpriority="high"' : ''} />
                   </figure>
                 </div>
 
@@ -215,13 +274,20 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
     .map((line) => `<p class="waitlist-fact">${esc(line)}</p>`)
     .join('\n              ');
 
-  const posterUrl = `/assets/${videoLocale.posterFile}?v=${v.poster}`;
+  const posterPngUrl = `/assets/video-poster-${copy.lang}.png?v=${v.posterPng}`;
+  const posterPngAbs = `https://sprezzo.app${posterPngUrl}`;
+  const ogImageUrl = `https://sprezzo.app/assets/og-sprezzo-${copy.lang}.png?v=${v.ogPng}`;
   const videoUrl = `/assets/videos/${videoLocale.outputFile}?v=${v.video}`;
   const vttUrl = `/assets/videos/${videoLocale.captionFile}?v=${v.vtt}`;
+  const altOgLocales = ['en_US', 'ru_RU', 'de_DE']
+    .filter((loc) => loc !== copy.ogLocale)
+    .map((loc) => `    <meta property="og:locale:alternate" content="${loc}" />`)
+    .join('\n');
+  const structuredDataJson = buildStructuredData(copy, videoLocale, ogImageUrl, posterPngAbs, videoUrl);
 
   const videoStageHtml = hasMp4
     ? `<div class="video-stage">
-              <video controls preload="metadata" playsinline poster="${esc(posterUrl)}">
+              <video controls preload="metadata" playsinline width="1280" height="720" poster="${esc(posterPngUrl)}" aria-label="${esc(copy.seo.videoAriaLabel)}">
                 <source src="${esc(videoUrl)}" type="video/mp4" />
                 <track kind="captions" src="${esc(vttUrl)}" srclang="${esc(copy.lang)}" label="${esc(copy.video.captionTrackLabel)}" default />
               </video>
@@ -262,6 +328,7 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${esc(copy.title)}</title>
     <meta name="description" content="${esc(copy.description)}" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <link rel="canonical" href="${esc(copy.canonical)}" />
     <link rel="alternate" hreflang="en" href="https://sprezzo.app/" />
     <link rel="alternate" hreflang="ru" href="https://sprezzo.app/ru/" />
@@ -270,12 +337,23 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Sprezzo" />
     <meta property="og:locale" content="${esc(copy.ogLocale)}" />
+${altOgLocales}
     <meta property="og:title" content="${esc(copy.title)}" />
     <meta property="og:description" content="${esc(copy.description)}" />
     <meta property="og:url" content="${esc(copy.canonical)}" />
-    <meta property="og:image" content="https://sprezzo.app/assets/og-sprezzo.svg" />
+    <meta property="og:image" content="${esc(ogImageUrl)}" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${esc(copy.seo.ogImageAlt)}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${esc(copy.title)}" />
+    <meta name="twitter:description" content="${esc(copy.description)}" />
+    <meta name="twitter:image" content="${esc(ogImageUrl)}" />
+    <meta name="twitter:image:alt" content="${esc(copy.seo.ogImageAlt)}" />
     <link rel="icon" type="image/png" href="/assets/favicon.png" />
     <link rel="stylesheet" href="/assets/styles.css?v=${esc(v.css)}" />
+    <script type="application/ld+json">${structuredDataJson}</script>
   </head>
   <body>
     <header class="site-header">
@@ -529,7 +607,20 @@ export function buildLanding() {
   for (const name of ['_headers', 'robots.txt', 'sitemap.xml']) {
     copyFileSync(join(srcDir, name), join(distDir, name));
   }
-  for (const name of ['styles.css', 'app.js', 'brand-mark.svg', 'logo-mark.png', 'favicon.png', 'sample-outfit.png']) {
+  for (const name of [
+    'styles.css',
+    'app.js',
+    'brand-mark.svg',
+    'logo-mark.png',
+    'favicon.png',
+    'sample-outfit.png',
+    'og-sprezzo-en.png',
+    'og-sprezzo-ru.png',
+    'og-sprezzo-de.png',
+    'video-poster-en.png',
+    'video-poster-ru.png',
+    'video-poster-de.png',
+  ]) {
     copyFileSync(join(srcDir, 'assets', name), join(distDir, 'assets', name));
   }
 
@@ -571,6 +662,8 @@ export function buildLanding() {
       js: jsVer,
       examples: exampleVersions,
       poster: shortHash(distPoster),
+      posterPng: shortHash(join(distDir, 'assets', `video-poster-${localeKey}.png`)),
+      ogPng: shortHash(join(distDir, 'assets', `og-sprezzo-${localeKey}.png`)),
       vtt: shortHash(distVtt),
       video: hasMp4 ? shortHash(distMp4) : 'none',
     });
