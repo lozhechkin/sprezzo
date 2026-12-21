@@ -1,23 +1,74 @@
 (() => {
-  // 1) Interactive storyboard scene tabs (zero inline JS; strict CSP compliant)
-  const sceneTabs = Array.from(document.querySelectorAll('[data-scene-tab]'));
-  const scenePanels = Array.from(document.querySelectorAll('[data-scene-panel]'));
-  if (sceneTabs.length > 0) {
-    sceneTabs.forEach((btn) => {
+  // 0) Interactive 1-tap closet confirmation chips in the Hero Telegram example
+  const closetChips = Array.from(document.querySelectorAll('[data-closet-chip]'));
+  closetChips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const next = chip.getAttribute('aria-pressed') !== 'true';
+      chip.setAttribute('aria-pressed', next ? 'true' : 'false');
+      const mark = chip.querySelector('.tg-btn-mark');
+      if (mark) mark.textContent = next ? '✓' : '+';
+    });
+  });
+
+  // 1) Interactive demo chapter tabs — jump <video> playback to timestamp + sync active beat
+  const chapterTabs = Array.from(document.querySelectorAll('[data-scene-tab]'));
+  const chapterPanels = Array.from(document.querySelectorAll('[data-scene-panel]'));
+  const videoEl = document.querySelector('[data-video-slot] video');
+
+  const activateChapter = (targetId) => {
+    chapterTabs.forEach((t) => {
+      t.setAttribute('aria-selected', t.getAttribute('data-scene-tab') === targetId ? 'true' : 'false');
+    });
+    chapterPanels.forEach((panel) => {
+      panel.hidden = panel.getAttribute('data-scene-panel') !== targetId;
+    });
+  };
+
+  if (chapterTabs.length > 0) {
+    chapterTabs.forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetId = btn.getAttribute('data-scene-tab');
-        sceneTabs.forEach((t) => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
-        scenePanels.forEach((panel) => {
-          const active = panel.getAttribute('data-scene-panel') === targetId;
-          panel.hidden = !active;
-        });
+        if (targetId) activateChapter(targetId);
+
+        const seekAttr = btn.getAttribute('data-chapter-seek');
+        const seekSec = seekAttr !== null ? Number(seekAttr) : NaN;
+        if (videoEl && Number.isFinite(seekSec)) {
+          try {
+            videoEl.currentTime = seekSec;
+            if (videoEl.paused) {
+              const playPromise = videoEl.play();
+              if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(() => {});
+              }
+            }
+          } catch {
+            // Ignore seek errors before metadata is available
+          }
+        }
       });
     });
+
+    if (videoEl) {
+      const chapterBounds = chapterTabs
+        .map((btn) => ({
+          id: btn.getAttribute('data-scene-tab') || '',
+          start: Number(btn.getAttribute('data-chapter-seek') || '0'),
+        }))
+        .sort((a, b) => a.start - b.start);
+
+      videoEl.addEventListener('timeupdate', () => {
+        const t = videoEl.currentTime;
+        let current = chapterBounds[0]?.id || '';
+        for (let i = 0; i < chapterBounds.length; i += 1) {
+          if (t >= chapterBounds[i].start) current = chapterBounds[i].id;
+        }
+        if (current) activateChapter(current);
+      });
+    }
   }
 
   // 1b) Captions ON/OFF toggle button synced with native <video> textTracks
   const captionBtn = document.querySelector('[data-caption-toggle]');
-  const videoEl = document.querySelector('[data-video-slot] video');
   if (captionBtn && videoEl) {
     const labelOn = captionBtn.getAttribute('data-label-on') || 'Captions: ON';
     const labelOff = captionBtn.getAttribute('data-label-off') || 'Captions: OFF';
