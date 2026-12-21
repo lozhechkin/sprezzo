@@ -9,6 +9,8 @@ const srcDir = join(rootDir, 'src');
 const videoDir = join(rootDir, 'video');
 const distDir = join(rootDir, 'dist');
 
+const TELEGRAM_BOT_URL = 'https://t.me/SpezzoBot';
+
 function esc(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -17,11 +19,32 @@ function esc(str) {
     .replace(/"/g, '&quot;');
 }
 
+function parseVttSeconds(ts) {
+  const [mm, ss] = String(ts).split(':');
+  return Number(mm) * 60 + Number(ss);
+}
+
+function formatVttSeconds(totalSec) {
+  const clamped = Math.max(0, totalSec);
+  const mm = Math.floor(clamped / 60);
+  const ss = clamped - mm * 60;
+  return `${String(mm).padStart(2, '0')}:${ss.toFixed(3).padStart(6, '0')}`;
+}
+
+/**
+ * Emit non-overlapping WebVTT cues with a 0.40s safety gap between consecutive scenes
+ * so jumping between chapters never renders two overlapping captions simultaneously.
+ */
 function buildWebVtt(scenes) {
   const lines = ['WEBVTT', ''];
-  for (const s of scenes) {
+  for (let i = 0; i < scenes.length; i += 1) {
+    const s = scenes[i];
+    const rawStart = parseVttSeconds(s.start);
+    const rawEnd = parseVttSeconds(s.end);
+    const safeStart = rawStart + (i === 0 ? 0.2 : 0.15);
+    const safeEnd = Math.max(safeStart + 0.5, rawEnd - 0.25);
     lines.push(`${s.id}`);
-    lines.push(`${s.start} --> ${s.end}`);
+    lines.push(`${formatVttSeconds(safeStart)} --> ${formatVttSeconds(safeEnd)}`);
     lines.push(s.voiceover);
     lines.push('');
   }
@@ -51,15 +74,15 @@ function buildPosterSvg(localeKey, localeCopy, videoLocale) {
 }
 
 function buildOgSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Sprezzo — Honest outfit feedback from one morning photo">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Sprezzo — You probably already own a better outfit">
   <rect width="1200" height="630" fill="#f5f0e6" />
   <line x1="84" y1="112" x2="1116" y2="112" stroke="#1c1714" stroke-width="2" />
   <line x1="84" y1="528" x2="1116" y2="528" stroke="#d6cbb8" stroke-width="1" />
-  <text x="84" y="86" fill="#9f6e10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" letter-spacing="3" font-weight="600">PRIVATE PREVIEW · BY INVITATION</text>
+  <text x="84" y="86" fill="#9f6e10" font-family="Georgia, 'Times New Roman', serif" font-size="20">Early access · Free in Telegram</text>
   <text x="84" y="254" fill="#1c1714" font-family="Georgia, 'Times New Roman', serif" font-size="78" font-weight="400">Sprezzo</text>
-  <text x="84" y="332" fill="#1c1714" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="400">Four honest lines on what you are wearing.</text>
-  <text x="84" y="388" fill="#4a4038" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="22">One morning mirror photo in Telegram. A wardrobe that builds itself.</text>
-  <text x="84" y="570" fill="#6e6156" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">sprezzo.app · Private Preview · MIT Open Source</text>
+  <text x="84" y="332" fill="#1c1714" font-family="Georgia, 'Times New Roman', serif" font-size="36" font-weight="400">You probably already own a better outfit.</text>
+  <text x="84" y="392" fill="#4a4038" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="22">Send a mirror photo in Telegram. Get one concrete change today while Sprezzo learns your wardrobe.</text>
+  <text x="84" y="570" fill="#594e44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18">sprezzo.app · Faceless mirror photos work · No shopping links</text>
 </svg>
 `;
 }
@@ -91,21 +114,76 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
 
   const proofsHtml = copy.hero.proofs.map((p) => `<li>${esc(p)}</li>`).join('\n              ');
 
-  const chatButtonsHtml = copy.chat.buttons
-    .map((b) => {
-      const pressed = b.confirmed ? 'true' : 'false';
-      const mark = b.confirmed ? '✓' : '+';
-      return `<button type="button" class="tg-btn" data-closet-chip aria-pressed="${pressed}"><span class="tg-btn-mark" aria-hidden="true">${mark}</span><span>${esc(b.label)}</span></button>`;
-    })
-    .join('\n                  ');
-
-  const stepsHtml = copy.how.steps
+  // Interactive Before / After scenario tabs & panels
+  const exampleTabsHtml = copy.demo.scenarios
     .map(
-      (s) => `<li class="step-row">
-                <span class="step-num">${esc(s.num)}</span>
-                <h3>${esc(s.title)}</h3>
-                <p>${esc(s.body)}</p>
-              </li>`
+      (sc, idx) =>
+        `<button type="button" class="example-tab" role="tab" data-example-tab="${esc(sc.id)}" aria-selected="${idx === 0 ? 'true' : 'false'}">${esc(sc.tab)}</button>`
+    )
+    .join('\n                ');
+
+  const examplePanelsHtml = copy.demo.scenarios
+    .map((sc, idx) => {
+      const beforeSrc = `/assets/examples/${sc.beforeImg}?v=${v.examples[sc.beforeImg]}`;
+      const afterSrc = `/assets/examples/${sc.afterImg}?v=${v.examples[sc.afterImg]}`;
+      const itemsHtml = sc.items
+        .map((item) => {
+          const pressed = item.confirmed ? 'true' : 'false';
+          const mark = item.confirmed ? '✓' : '+';
+          return `<button type="button" class="tg-btn" data-closet-chip aria-pressed="${pressed}"><span class="tg-btn-mark" aria-hidden="true">${mark}</span><span>${esc(item.label)}</span></button>`;
+        })
+        .join('\n                    ');
+
+      return `<div class="ba-panel" role="tabpanel" data-example-panel="${esc(sc.id)}" data-ba-state="compare"${idx === 0 ? '' : ' hidden'}>
+                <div class="ba-photos">
+                  <figure class="ba-shot ba-shot-before" data-ba-pick="before">
+                    <div class="ba-shot-head">
+                      <span class="ba-tag">${esc(copy.demo.beforeLabel)}</span>
+                      <span class="ba-score mono">${esc(sc.beforeScore)}</span>
+                    </div>
+                    <img src="${esc(beforeSrc)}" alt="${esc(sc.beforeAlt)}" width="300" height="400" loading="${idx === 0 ? 'eager' : 'lazy'}" />
+                  </figure>
+                  <figure class="ba-shot ba-shot-after" data-ba-pick="after">
+                    <div class="ba-shot-head">
+                      <span class="ba-tag ba-tag-after">${esc(copy.demo.afterLabel)}</span>
+                      <span class="ba-score ba-score-after mono">${esc(sc.afterScore)}</span>
+                    </div>
+                    <img src="${esc(afterSrc)}" alt="${esc(sc.afterAlt)}" width="300" height="400" loading="${idx === 0 ? 'eager' : 'lazy'}" />
+                  </figure>
+                </div>
+
+                <div class="tg-msg-bot">
+                  <div class="tg-reply-head">
+                    <span class="tg-memory">${esc(sc.memoryTag)}</span>
+                    <button type="button" class="ba-toggle-btn" data-ba-toggle data-label-apply="${esc(copy.demo.applyBtn)}" data-label-reset="${esc(copy.demo.resetBtn)}" aria-pressed="false">${esc(copy.demo.applyBtn)}</button>
+                  </div>
+                  <p class="tg-advice">${esc(sc.advice)}</p>
+                  <p class="tg-after-note">${esc(sc.afterSummary)}</p>
+                  <p class="tg-confirm-hint">${esc(copy.demo.confirmHint)}</p>
+                  <div class="tg-buttons">
+                    ${itemsHtml}
+                  </div>
+                </div>
+              </div>`;
+    })
+    .join('\n              ');
+
+  const evolutionHtml = copy.evolution.stages
+    .map(
+      (st) => `<article class="stage-item">
+                <p class="stage-time">${esc(st.time)}</p>
+                <h3>${esc(st.title)}</h3>
+                <p>${esc(st.body)}</p>
+              </article>`
+    )
+    .join('\n              ');
+
+  const scenariosHtml = copy.scenarios.items
+    .map(
+      (item) => `<article class="scenario-item">
+                <h3>${esc(item.title)}</h3>
+                <p>${esc(item.body)}</p>
+              </article>`
     )
     .join('\n              ');
 
@@ -118,9 +196,20 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
     )
     .join('\n              ');
 
+  const faqHtml = copy.privacy.faq
+    .map(
+      (item) => `<div class="faq-row">
+                <dt>${esc(item.q)}</dt>
+                <dd>${esc(item.a)}</dd>
+              </div>`
+    )
+    .join('\n              ');
+
   const techItemsHtml = copy.privacy.techItems
     .map((item) => `<li>${esc(item)}</li>`)
     .join('\n                ');
+
+  const founderParasHtml = copy.founder.body.map((p) => `<p>${esc(p)}</p>`).join('\n              ');
 
   const waitlistFactsHtml = copy.waitlist.facts
     .map((line) => `<p class="waitlist-fact">${esc(line)}</p>`)
@@ -129,9 +218,7 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
   const posterUrl = `/assets/${videoLocale.posterFile}?v=${v.poster}`;
   const videoUrl = `/assets/videos/${videoLocale.outputFile}?v=${v.video}`;
   const vttUrl = `/assets/videos/${videoLocale.captionFile}?v=${v.vtt}`;
-  const sampleUrl = `/assets/sample-outfit.png?v=${v.sample}`;
 
-  // Only render a <video> player when an actual MP4 asset exists; never fake a player with an SVG play triangle.
   const videoStageHtml = hasMp4
     ? `<div class="video-stage">
               <video controls preload="metadata" playsinline poster="${esc(posterUrl)}">
@@ -142,7 +229,7 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
     : '';
 
   const captionToggleHtml = hasMp4
-    ? `<button type="button" class="caption-toggle mono" data-caption-toggle data-label-on="${esc(copy.video.captionsOn)}" data-label-off="${esc(copy.video.captionsOff)}" aria-pressed="true">${esc(copy.video.captionsOn)}</button>`
+    ? `<button type="button" class="caption-toggle" data-caption-toggle data-label-on="${esc(copy.video.captionsOn)}" data-label-off="${esc(copy.video.captionsOff)}" aria-pressed="true">${esc(copy.video.captionsOn)}</button>`
     : '';
 
   const chapterTabsHtml = copy.video.chapters
@@ -155,7 +242,7 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
   const chapterPanelsHtml = copy.video.chapters
     .map(
       (ch, idx) =>
-        `<div class="chapter-hint mono" role="tabpanel" data-scene-panel="${esc(ch.id)}"${idx === 0 ? '' : ' hidden'}>${esc(ch.uiHint)}</div>`
+        `<div class="chapter-hint" role="tabpanel" data-scene-panel="${esc(ch.id)}"${idx === 0 ? '' : ' hidden'}>${esc(ch.uiHint)}</div>`
     )
     .join('\n              ');
 
@@ -198,7 +285,8 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
           <span class="brand-name">Sprezzo</span>
         </a>
         <nav class="header-nav" aria-label="${esc(copy.a11y.primaryNav)}">
-          <a class="nav-link" href="#how">${esc(copy.nav.how)}</a>
+          <a class="nav-link" href="#evolution">${esc(copy.nav.evolution)}</a>
+          <a class="nav-link" href="#scenarios">${esc(copy.nav.scenarios)}</a>
           <a class="nav-link" href="#video">${esc(copy.nav.video)}</a>
           <a class="nav-link" href="#privacy">${esc(copy.nav.privacy)}</a>
           <a class="nav-link" href="#waitlist">${esc(copy.nav.waitlist)}</a>
@@ -210,78 +298,61 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
     <main>
       <section class="hero">
         <div class="wrap">
-          <p class="hero-kicker">${esc(copy.hero.eyebrow)}</p>
           <div class="hero-grid">
-            <div>
+            <div class="hero-copy">
+              <p class="hero-kicker">${esc(copy.hero.eyebrow)}</p>
               <h1>${esc(copy.hero.h1)}</h1>
               <p class="lead">${esc(copy.hero.lead)}</p>
               <div class="cta-row">
                 <a class="btn btn-primary" href="#waitlist">${esc(copy.hero.ctaPrimary)}</a>
-                <a class="btn-text" href="#video">${esc(copy.hero.ctaSecondary)}</a>
+                <a class="btn-text" href="#try-demo">${esc(copy.hero.ctaSecondary)}</a>
               </div>
               <ul class="proof-strip">
                 ${proofsHtml}
               </ul>
             </div>
 
-            <aside class="tg-chat" aria-label="${esc(copy.a11y.telegramPreview)}">
-              <div class="tg-bar">
-                <span class="tg-handle mono">${esc(copy.chat.botHandle)}</span>
-                <span class="tg-sub mono">${esc(copy.chat.botSubtitle)}</span>
-              </div>
-
-              <div class="tg-msg-user">
-                <figure class="tg-photo-card">
-                  <img src="${esc(sampleUrl)}" alt="${esc(copy.chat.photoAlt)}" width="144" height="192" class="tg-photo" />
-                  <figcaption class="tg-photo-meta mono">
-                    <span>${esc(copy.chat.photoCaption)}</span>
-                    <span class="tg-time">${esc(copy.chat.photoTime)}</span>
-                  </figcaption>
-                </figure>
-              </div>
-
-              <div class="tg-msg-bot">
-                <div class="tg-reply-head">
-                  <span class="tg-reply-score">${esc(copy.chat.score)}</span>
-                  <span class="tg-time mono">${esc(copy.chat.replyTime)}</span>
-                </div>
-                <dl class="tg-lines">
-                  <div class="tg-line">
-                    <dt>${esc(copy.chat.whatWorksLabel)}</dt>
-                    <dd>${esc(copy.chat.whatWorks)}</dd>
-                  </div>
-                  <div class="tg-line">
-                    <dt>${esc(copy.chat.constraintLabel)}</dt>
-                    <dd>${esc(copy.chat.constraint)}</dd>
-                  </div>
-                  <div class="tg-line">
-                    <dt>${esc(copy.chat.probeLabel)}</dt>
-                    <dd>${esc(copy.chat.probe)}</dd>
-                  </div>
-                </dl>
-                <p class="tg-confirm-hint">${esc(copy.chat.confirmHint)}</p>
-                <div class="tg-buttons">
-                  ${chatButtonsHtml}
+            <aside class="ba-studio" id="try-demo" aria-label="${esc(copy.a11y.telegramPreview)}">
+              <div class="ba-studio-bar">
+                <div class="example-tabs" role="tablist" aria-label="${esc(copy.a11y.exampleTabs)}">
+                  ${exampleTabsHtml}
                 </div>
               </div>
+              ${examplePanelsHtml}
             </aside>
           </div>
         </div>
       </section>
 
-      <section class="section" id="how">
+      <section class="section" id="evolution">
         <div class="wrap editorial-grid">
           <div class="section-aside">
-            <p class="section-kicker">${esc(copy.how.kicker)}</p>
+            <p class="section-kicker">${esc(copy.evolution.kicker)}</p>
           </div>
           <div>
             <div class="section-intro">
-              <h2>${esc(copy.how.h2)}</h2>
-              <p class="section-sub">${esc(copy.how.sub)}</p>
+              <h2>${esc(copy.evolution.h2)}</h2>
+              <p class="section-sub">${esc(copy.evolution.sub)}</p>
             </div>
-            <ol class="step-list">
-              ${stepsHtml}
-            </ol>
+            <div class="stage-grid">
+              ${evolutionHtml}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="scenarios">
+        <div class="wrap editorial-grid">
+          <div class="section-aside">
+            <p class="section-kicker">${esc(copy.scenarios.kicker)}</p>
+          </div>
+          <div>
+            <div class="section-intro">
+              <h2>${esc(copy.scenarios.h2)}</h2>
+            </div>
+            <div class="scenario-grid">
+              ${scenariosHtml}
+            </div>
           </div>
         </div>
       </section>
@@ -298,7 +369,7 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
             </div>
             ${videoStageHtml}
             <div class="script-bar">
-              <span class="mono">${esc(hasMp4 ? copy.video.statusMp4Ready : copy.video.statusStoryboard)}</span>
+              <span>${esc(hasMp4 ? copy.video.statusMp4Ready : copy.video.statusStoryboard)}</span>
               <div class="script-bar-actions">
                 ${captionToggleHtml}
               </div>
@@ -313,7 +384,7 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
                 ${transcriptRowsHtml}
               </ol>
               <p class="transcript-download">
-                <a class="mono" href="${esc(vttUrl)}">${esc(copy.video.downloadCaptions)}</a>
+                <a href="${esc(vttUrl)}">${esc(copy.video.downloadCaptions)}</a>
               </p>
             </details>
           </div>
@@ -333,6 +404,9 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
             <div class="rule-grid-3">
               ${pillarsHtml}
             </div>
+            <dl class="faq-list">
+              ${faqHtml}
+            </dl>
             <details class="tech-details">
               <summary>${esc(copy.privacy.techSummary)}</summary>
               <ul class="tech-list">
@@ -342,6 +416,21 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
                 <a href="https://github.com/lozhechkin/sprezzo" rel="noopener noreferrer">${esc(copy.privacy.techGithubLabel)}</a>
               </p>
             </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="founder">
+        <div class="wrap editorial-grid">
+          <div class="section-aside">
+            <p class="section-kicker">${esc(copy.founder.kicker)}</p>
+          </div>
+          <div class="founder-note">
+            <h2>${esc(copy.founder.h2)}</h2>
+            <div class="founder-body">
+              ${founderParasHtml}
+            </div>
+            <p class="founder-sig">${esc(copy.founder.signature)}</p>
           </div>
         </div>
       </section>
@@ -356,6 +445,7 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
               <h2>${esc(copy.waitlist.h2)}</h2>
               <div class="waitlist-facts">
                 ${waitlistFactsHtml}
+                <p class="waitlist-fact">${esc(copy.waitlist.alreadyHaveCodeBefore)}<a href="${TELEGRAM_BOT_URL}" target="_blank" rel="noopener noreferrer">${esc(copy.waitlist.alreadyHaveCodeLink)}</a>${esc(copy.waitlist.alreadyHaveCodeAfter)}</p>
               </div>
             </div>
             <form
@@ -398,8 +488,9 @@ function renderHtml(copy, videoLocale, hasMp4, v) {
 
     <footer class="site-footer">
       <div class="wrap footer-inner">
-        <span class="mono">${esc(copy.footer.tagline)}</span>
+        <span>${esc(copy.footer.tagline)}</span>
         <div class="footer-links">
+          <a href="${TELEGRAM_BOT_URL}" target="_blank" rel="noopener noreferrer">${esc(copy.footer.botLink)}</a>
           <a href="https://github.com/lozhechkin/sprezzo" rel="noopener noreferrer">${esc(copy.footer.github)}</a>
           <span>${esc(copy.footer.legal)}</span>
           <span class="footer-langs" aria-label="${esc(copy.a11y.langSwitcher)}">
@@ -430,6 +521,7 @@ export function buildLanding() {
 
   rmSync(distDir, { recursive: true, force: true });
   mkdirSync(join(distDir, 'assets', 'videos'), { recursive: true });
+  mkdirSync(join(distDir, 'assets', 'examples'), { recursive: true });
   mkdirSync(join(distDir, 'ru'), { recursive: true });
   mkdirSync(join(distDir, 'de'), { recursive: true });
 
@@ -440,11 +532,21 @@ export function buildLanding() {
   for (const name of ['styles.css', 'app.js', 'brand-mark.svg', 'logo-mark.png', 'favicon.png', 'sample-outfit.png']) {
     copyFileSync(join(srcDir, 'assets', name), join(distDir, 'assets', name));
   }
+
+  // Copy real-looking Before / After mirror selfie examples & compute content hashes
+  const exampleVersions = {};
+  const examplesSrcDir = join(srcDir, 'assets', 'examples');
+  for (const name of readdirSync(examplesSrcDir).sort()) {
+    const srcPath = join(examplesSrcDir, name);
+    const dstPath = join(distDir, 'assets', 'examples', name);
+    copyFileSync(srcPath, dstPath);
+    exampleVersions[name] = shortHash(dstPath);
+  }
+
   writeFileSync(join(distDir, 'assets', 'og-sprezzo.svg'), buildOgSvg(), 'utf-8');
 
   const cssVer = shortHash(join(distDir, 'assets', 'styles.css'));
   const jsVer = shortHash(join(distDir, 'assets', 'app.js'));
-  const sampleVer = shortHash(join(distDir, 'assets', 'sample-outfit.png'));
 
   // Generate localized WebVTT caption tracks, poster SVGs, copy any rendered MP4s, and emit HTML pages
   for (const localeKey of ['en', 'ru', 'de']) {
@@ -467,7 +569,7 @@ export function buildLanding() {
     const html = renderHtml(copy, videoLocale, hasMp4, {
       css: cssVer,
       js: jsVer,
-      sample: sampleVer,
+      examples: exampleVersions,
       poster: shortHash(distPoster),
       vtt: shortHash(distVtt),
       video: hasMp4 ? shortHash(distMp4) : 'none',

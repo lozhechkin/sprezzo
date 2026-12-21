@@ -4,139 +4,245 @@
     "ogLocale": "en_US",
     "path": "/",
     "canonical": "https://sprezzo.app/",
-    "title": "Sprezzo — Honest outfit feedback from one morning photo",
-    "description": "Send one morning mirror photo in Telegram. Get four honest lines of style feedback and a real wardrobe that builds itself. Free private preview by invitation.",
+    "title": "Sprezzo — You probably already own a better outfit",
+    "description": "Send a mirror selfie in Telegram. Get one concrete change today, while Sprezzo gradually learns your real wardrobe. Free during early access, no shopping links.",
     "a11y": {
       "brandLogoAlt": "Sprezzo logo",
       "primaryNav": "Primary navigation",
       "langSwitcher": "Language selection",
       "demoChapters": "Video demo chapters",
-      "telegramPreview": "Example Telegram conversation with Sprezzo"
+      "exampleTabs": "Interactive outfit scenarios",
+      "telegramPreview": "Interactive before and after outfit example with Sprezzo"
     },
     "nav": {
-      "how": "How it works",
+      "evolution": "How it grows",
+      "scenarios": "When it helps",
       "video": "1-Min Demo",
       "privacy": "Privacy",
-      "waitlist": "Get invite"
+      "waitlist": "Early access"
     },
     "hero": {
-      "eyebrow": "Private preview · Free by invitation",
-      "h1": "Four honest lines on what you are wearing. Nothing to set up.",
-      "lead": "Send one morning mirror photo in Telegram — get direct style feedback while your real closet builds itself in the background.",
-      "ctaPrimary": "Request an invitation",
-      "ctaSecondary": "Watch 1-minute demo",
+      "eyebrow": "Early access · Free in Telegram",
+      "h1": "You probably already own a better outfit.",
+      "lead": "Send a mirror selfie in Telegram. Get one concrete thing to change today — while Sprezzo gradually learns your real wardrobe.",
+      "ctaPrimary": "Get early access",
+      "ctaSecondary": "Try another look",
       "proofs": [
-        "No wardrobe setup",
-        "No flattery, no shopping links",
-        "Private & open source (MIT)"
+        "Faceless mirror photos work",
+        "No shopping links",
+        "No wardrobe setup"
       ]
     },
-    "chat": {
-      "botHandle": "@SpezzoBot",
-      "botSubtitle": "Telegram · morning check",
-      "photoAlt": "Editorial illustration of a navy wool blazer, grey flannel trousers, and dark brown suede loafers",
-      "photoCaption": "office · 12 °C · overcast",
-      "photoTime": "08:14",
-      "replyTime": "08:14",
-      "score": "8 / 10",
-      "whatWorksLabel": "What works",
-      "whatWorks": "Navy wool blazer and mid-grey flannel trousers hold a clean vertical line.",
-      "constraintLabel": "Weak point",
-      "constraint": "Smooth poplin under smooth wool reads slightly flat in dull morning light.",
-      "probeLabel": "One swap from your closet",
-      "probe": "Try your cream merino knit instead of the shirt for extra texture.",
-      "confirmHint": "Tap to confirm worn pieces in your closet:",
-      "buttons": [
-        { "label": "Navy wool blazer", "confirmed": true },
-        { "label": "Mid-grey flannel trousers", "confirmed": true },
-        { "label": "Dark brown suede loafers", "confirmed": false }
+    "demo": {
+      "beforeLabel": "Before",
+      "afterLabel": "After Sprezzo",
+      "applyBtn": "Apply Sprezzo's tip",
+      "resetBtn": "Compare with original",
+      "viewBothHint": "Switch scenarios or tap to highlight the change:",
+      "confirmHint": "Tick what you wore today:",
+      "botLinkLabel": "Sprezzo in Telegram",
+      "scenarios": [
+        {
+          "id": "office",
+          "tab": "Office · Day 1",
+          "memoryTag": "Day 1 · from this photo only",
+          "context": "Office · overcast · 08:14",
+          "beforeImg": "office-before.jpg",
+          "afterImg": "office-after.jpg",
+          "beforeAlt": "Faceless morning mirror photo before advice: navy blazer, light-blue shirt, and beige chinos pooling heavily over brown derby shoes",
+          "afterAlt": "Same morning mirror photo after Sprezzo advice: the beige chinos are neatly cuffed at the ankle with a clean straight fall",
+          "beforeScore": "6 / 10",
+          "afterScore": "8 / 10",
+          "advice": "The navy blazer and beige chinos pair well, but the trousers are too long and bunch heavily over your shoes. Cuff or hem them by two centimetres — the whole silhouette cleans up immediately.",
+          "afterSummary": "Clean ankle line — zero pooling, sharper proportions.",
+          "items": [
+            { "label": "Navy wool blazer", "confirmed": true },
+            { "label": "Light-blue shirt", "confirmed": true },
+            { "label": "Beige chinos", "confirmed": false }
+          ]
+        },
+        {
+          "id": "weekend",
+          "tab": "Weekend · Day 10",
+          "memoryTag": "Day 10 · remembers Tuesday's belt",
+          "context": "Weekend · coffee & errands · 10:20",
+          "beforeImg": "weekend-before.jpg",
+          "afterImg": "weekend-after.jpg",
+          "beforeAlt": "Faceless mirror photo before advice: long oatmeal knit sweater worn completely untucked over wide charcoal wool trousers",
+          "afterAlt": "Same mirror photo after Sprezzo advice: oatmeal sweater lightly front-tucked to reveal a slim dark-brown leather belt and lengthen the legs",
+          "beforeScore": "6 / 10",
+          "afterScore": "8 / 10",
+          "advice": "Calm colours, but the long untucked sweater over wide trousers hides your waist and makes the shape boxy. Remember the slim dark-brown belt from Tuesday? Add it with a loose front tuck.",
+          "afterSummary": "Defined waist and longer leg line — same clothes, 10 seconds.",
+          "items": [
+            { "label": "Oatmeal knit sweater", "confirmed": true },
+            { "label": "Wide charcoal trousers", "confirmed": true },
+            { "label": "Dark-brown leather belt", "confirmed": false }
+          ]
+        },
+        {
+          "id": "dinner",
+          "tab": "Dinner · Day 24",
+          "memoryTag": "Day 24 · knows 18 items in your closet",
+          "context": "Dinner with friends · 19:05",
+          "beforeImg": "dinner-before.jpg",
+          "afterImg": "dinner-after.jpg",
+          "beforeAlt": "Faceless evening mirror photo before advice: dark olive wool overshirt over a bright neon-orange graphic gym tee and dark jeans",
+          "afterAlt": "Same evening mirror photo after Sprezzo advice: neon gym tee swapped for a calm cream merino knit under the exact same olive overshirt",
+          "beforeScore": "6 / 10",
+          "afterScore": "8 / 10",
+          "advice": "The olive overshirt, dark jeans, and suede boots work great together, but the loud gym graphic underneath clashes with everything. Swap it for the cream merino knit you wore last Thursday.",
+          "afterSummary": "Swapped one layer from your own closet — cohesive and calm.",
+          "items": [
+            { "label": "Olive wool overshirt", "confirmed": true },
+            { "label": "Dark indigo jeans", "confirmed": true },
+            { "label": "Cream merino knit", "confirmed": false }
+          ]
+        }
       ]
     },
-    "how": {
-      "kicker": "01 · How it works",
-      "h2": "Built for a ten-second morning habit",
-      "sub": "No weekend hanger photo shoots. Three quiet habits that pay off every week.",
-      "steps": [
+    "evolution": {
+      "kicker": "Why it beats a one-off chat",
+      "h2": "More useful on morning thirty than on morning one",
+      "sub": "Any chatbot can comment on a single photo. Sprezzo remembers what hangs in your closet and helps you wear it better.",
+      "stages": [
         {
-          "num": "01",
-          "title": "Check an outfit before stepping out",
-          "body": "Add two words of context if you want — occasion, weather, or dress code — and get a concrete swap before you leave the door."
+          "time": "Day 1",
+          "title": "One clear fix before you leave",
+          "body": "Snap a mirror photo — even without your face — and get a straight, verifiable adjustment instead of polite flattery."
         },
         {
-          "num": "02",
-          "title": "Let your real closet assemble itself",
-          "body": "Tap the garments you actually wore right under the reply. After a few mornings, Sprezzo knows what is really in your rotation."
+          "time": "Week 2",
+          "title": "It knows your real wardrobe",
+          "body": "Every morning you tick what you wore. No weekend photographing hangers, no forms — your closet builds itself from real outfits."
         },
         {
-          "num": "03",
-          "title": "Pack and plan from what you already own",
-          "body": "Use /outfit for the morning, /capsule for a three-day trip, or /digest for forgotten pieces. Adjust tone or reference style in plain chat anytime."
+          "time": "Month 2",
+          "title": "Better outfits from clothes you already paid for",
+          "body": "Suggests swaps from your own shelves, builds three-day carry-on packing lists, and brings back great pieces you forgot you owned."
+        }
+      ]
+    },
+    "scenarios": {
+      "kicker": "Sound familiar?",
+      "h2": "Built for the moments you actually stand in front of the closet",
+      "items": [
+        {
+          "title": "Your closet is full, yet there is nothing to wear.",
+          "body": "Sprezzo suggests fresh pairings from the clothes you already own — combinations you haven't tried yet."
+        },
+        {
+          "title": "Leaving in ten minutes and something feels off.",
+          "body": "Send one mirror photo and get a single concrete change you can make before walking out the door."
+        },
+        {
+          "title": "Three-day business trip with only a carry-on.",
+          "body": "Assembles a compact travel capsule strictly from your own wardrobe for the forecast and schedule."
+        },
+        {
+          "title": "Bought a great jacket — and still haven't worn it.",
+          "body": "Reminds you what is sitting unworn on the rack and shows exactly what to pair it with."
         }
       ]
     },
     "video": {
-      "kicker": "02 · 1-Minute Demo",
-      "h2": "See the Telegram bot in action",
-      "sub": "Jump straight to any moment — from a morning photo to a three-day packing list.",
+      "kicker": "1-Minute Walkthrough",
+      "h2": "See how a morning looks in Telegram",
+      "sub": "Jump to any beat or watch the full 60-second overview.",
       "statusMp4Ready": "60-second walkthrough",
       "statusStoryboard": "Six-beat walkthrough",
       "captionTrackLabel": "English captions",
       "captionsOn": "Captions: ON",
       "captionsOff": "Captions: OFF",
       "transcriptSummary": "Read full transcript & download captions",
-      "downloadCaptions": "Download caption track",
+      "downloadCaptions": "Download caption file",
       "chapters": [
-        { "id": "S1", "time": "00:00", "seconds": 0, "label": "Morning photo", "uiHint": "Telegram · 1 mirror photo, zero setup" },
-        { "id": "S2", "time": "00:10", "seconds": 10, "label": "Critique 8/10", "uiHint": "@SpezzoBot · 4 direct lines in seconds" },
-        { "id": "S3", "time": "00:22", "seconds": 22, "label": "1-tap closet", "uiHint": "Inline buttons · confirm worn pieces in 1 tap" },
-        { "id": "S4", "time": "00:34", "seconds": 34, "label": "Travel capsule", "uiHint": "/capsule 3 business trip · rain" },
-        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Privacy", "uiHint": "No GPS or camera data · /delete_me" },
-        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Private preview", "uiHint": "Free cohort access · /invite CODE" }
+        { "id": "S1", "time": "00:00", "seconds": 0, "label": "Morning photo", "uiHint": "One mirror photo in Telegram — no setup" },
+        { "id": "S2", "time": "00:10", "seconds": 10, "label": "Direct feedback", "uiHint": "Score + one concrete change in seconds" },
+        { "id": "S3", "time": "00:22", "seconds": 22, "label": "Passive closet", "uiHint": "Tick worn pieces in one tap under the reply" },
+        { "id": "S4", "time": "00:34", "seconds": 34, "label": "Travel capsule", "uiHint": "Three-day packing plan from your own clothes" },
+        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Privacy", "uiHint": "No GPS or camera data · instant full deletion" },
+        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Early access", "uiHint": "Free cohorts · open Sprezzo in Telegram" }
       ]
     },
     "privacy": {
-      "kicker": "03 · Privacy",
-      "h2": "Three simple promises",
-      "sub": "Your wardrobe photos stay yours — never an ad profile and never a training dataset.",
+      "kicker": "Privacy",
+      "h2": "Sending mirror photos is personal. Here are the straight answers.",
+      "sub": "No hidden ad profiles, no human reviewers, no shopping incentives.",
       "pillars": [
         {
-          "title": "Photos without location or camera data",
-          "body": "GPS coordinates and camera metadata are removed before your photo is saved. Faces are never recognised or commented on."
+          "title": "No location or camera data",
+          "body": "GPS coordinates and camera metadata are removed before your photo is saved."
         },
         {
           "title": "No model training, no ads",
-          "body": "Your photos are never used to train AI models, and Sprezzo never pushes affiliate links, sponsored picks, or ads."
+          "body": "Your photos are never used to train AI models, and Sprezzo never pushes affiliate links."
         },
         {
-          "title": "Full export and deletion in one command",
-          "body": "Run /export to download everything you saved, or /delete_me to permanently erase every record and every photo."
+          "title": "Export or wipe everything anytime",
+          "body": "Download your full wardrobe or permanently erase every record and photo with one command."
         }
       ],
-      "techSummary": "Technical details & Open source",
+      "faq": [
+        {
+          "q": "Can I take photos without showing my face?",
+          "a": "Yes. Hold your phone in front of your face or crop below the chin — just like the examples at the top of this page. Sprezzo only evaluates clothes, fit, and proportions."
+        },
+        {
+          "q": "Which AI model analyzes my photos?",
+          "a": "Photos are analyzed via the OpenAI API (gpt-4o-mini / gpt-4.1, with optional Gemini API failover) on commercial API terms where user inputs are not used to train models."
+        },
+        {
+          "q": "Can any human see my photos?",
+          "a": "No. There are no human stylists, no moderators, and no admin gallery for viewing user photos."
+        },
+        {
+          "q": "How long are original photos stored?",
+          "a": "They stay in your private account so you can review past outfits in the app, until you delete them."
+        },
+        {
+          "q": "Can I delete a photo while keeping the garment in my closet?",
+          "a": "Today you can delete individual wardrobe items or wipe your entire account and all photos in one command; deleting just the original photo while keeping the garment record is next on our early-access roadmap."
+        }
+      ],
+      "techSummary": "Technical details & Open source (MIT)",
       "techItems": [
         "Camera EXIF and GPS metadata are stripped in memory before storage; private images are served via short-lived signed links (15 minutes).",
         "Waitlist emails live in a separate waitlist table isolated from bot data and are never shared.",
-        "Runs on Cloudflare Workers, D1, and R2; the entire codebase, prompts, and cost guards are MIT open source on GitHub."
+        "Runs on Cloudflare Workers, D1, and R2; the entire codebase, prompts, and cost guards are open source under the MIT license."
       ],
       "techGithubLabel": "Inspect source code on GitHub (MIT)"
     },
-    "waitlist": {
-      "kicker": "04 · Invitation",
-      "h2": "Request private preview access",
-      "facts": [
-        "We admit friends and small weekly cohorts — invitation codes usually arrive within 3–7 days.",
-        "Private preview is completely free (no card, no subscription). Already have a code? Open @SpezzoBot and send /invite CODE."
+    "founder": {
+      "kicker": "Why I built this",
+      "h2": "Most fashion apps want you to buy one more jacket.",
+      "body": [
+        "I built Sprezzo for myself first. Every morning I wanted a straight second opinion — not polite flattery, and definitely not another algorithm trying to sell me new clothes.",
+        "Two weeks in, I realised the real value wasn't the single-morning critique. It was that Sprezzo actually remembered what was hanging in my closet and helped me wear what I already owned.",
+        "Early access is free and open-source while we test whether this helps other people dress better too."
       ],
+      "signature": "Alexander Lozhechkin · Creator of Sprezzo"
+    },
+    "waitlist": {
+      "kicker": "Early access",
+      "h2": "Try Sprezzo on your own wardrobe",
+      "facts": [
+        "We invite new users every week — codes typically arrive within 3–7 days.",
+        "Early access is completely free (no card, no subscription)."
+      ],
+      "alreadyHaveCodeBefore": "Already have an invite code? Open ",
+      "alreadyHaveCodeLink": "Sprezzo in Telegram",
+      "alreadyHaveCodeAfter": " and send /invite followed by your code.",
       "emailLabel": "Email",
       "emailPlaceholder": "name@domain.com",
       "noteLabel": "How did you hear about us? (optional)",
       "notePlaceholder": "Friend's name, Telegram, or GitHub",
-      "submitBtn": "Request invite",
+      "submitBtn": "Get early access",
       "finePrint": "Used only to send your invitation code. No newsletters, no spam.",
       "messages": {
         "invalid": "Please enter a valid email address.",
         "sending": "Saving your request...",
-        "success": "Recorded. We will email your invitation code as soon as the next cohort opens.",
+        "success": "Recorded. We will email your invitation code in the next weekly wave.",
         "duplicate": "This email is already on the list — your place is saved.",
         "ratelimit": "Too many attempts from this network. Please try again in an hour.",
         "error": "Could not reach the waitlist right now. Please try again shortly."
@@ -144,8 +250,9 @@
     },
     "footer": {
       "tagline": "Sprezzo · sprezzo.app",
+      "botLink": "Open in Telegram",
       "github": "GitHub (MIT)",
-      "legal": "Terms & privacy inside @SpezzoBot"
+      "legal": "Privacy & terms inside the bot"
     }
   },
   "ru": {
@@ -153,80 +260,151 @@
     "ogLocale": "ru_RU",
     "path": "/ru/",
     "canonical": "https://sprezzo.app/ru/",
-    "title": "Sprezzo — Честный разбор образа по одному утреннему фото",
-    "description": "Пришли утреннее фото у зеркала в Telegram — получи четыре честные строки разбора и реальный гардероб, который собирается сам. Бесплатное закрытое превью по приглашениям.",
+    "title": "Sprezzo — В твоём шкафу уже есть образ получше",
+    "description": "Пришли фото у зеркала в Telegram. Sprezzo подскажет, что поправить сегодня, и постепенно запоминает твои вещи. Бесплатный ранний доступ без ссылок на магазины.",
     "a11y": {
       "brandLogoAlt": "Логотип Sprezzo",
       "primaryNav": "Основная навигация",
       "langSwitcher": "Выбор языка",
-      "demoChapters": "Эпизоды видеодемо",
-      "telegramPreview": "Пример диалога со Sprezzo в Telegram"
+      "demoChapters": "Главы видеодемо",
+      "exampleTabs": "Интерактивные примеры образов",
+      "telegramPreview": "Интерактивный пример «до и после» со Sprezzo"
     },
     "nav": {
-      "how": "Как работает",
+      "evolution": "Как растёт польза",
+      "scenarios": "Знакомо?",
       "video": "Демо 1 мин",
       "privacy": "Приватность",
-      "waitlist": "Инвайт"
+      "waitlist": "Ранний доступ"
     },
     "hero": {
-      "eyebrow": "Закрытое превью · Бесплатно по приглашениям",
-      "h1": "Разбор образа по одному утреннему фото. Без анкет и лести.",
-      "lead": "Пришли фото у зеркала в Telegram — получи прямой совет по делу, пока твой реальный шкаф собирается сам.",
-      "ctaPrimary": "Запросить приглашение",
-      "ctaSecondary": "Смотреть демо 1 мин",
+      "eyebrow": "Ранний доступ · Бесплатно в Telegram",
+      "h1": "В твоём шкафу уже есть образ получше.",
+      "lead": "Пришли фото у зеркала в Telegram. Sprezzo скажет, что поправить сегодня — и постепенно запоминает твои вещи.",
+      "ctaPrimary": "Получить приглашение",
+      "ctaSecondary": "Посмотреть другой пример",
       "proofs": [
-        "Без разбора шкафа на старте",
-        "Без лести и ссылок на магазины",
-        "Приватно · Открытый код (MIT)"
+        "Можно без лица",
+        "Без ссылок на магазины",
+        "Без разбора шкафа на старте"
       ]
     },
-    "chat": {
-      "botHandle": "@SpezzoBot",
-      "botSubtitle": "Telegram · утренний разбор",
-      "photoAlt": "Редакционная иллюстрация образа: тёмно-синий шерстяной блейзер, серые фланелевые брюки и тёмно-коричневые замшевые лоферы",
-      "photoCaption": "офис · +12 °C · пасмурно",
-      "photoTime": "08:14",
-      "replyTime": "08:14",
-      "score": "8 / 10",
-      "whatWorksLabel": "Что держит образ",
-      "whatWorks": "Тёмно-синий шерстяной блейзер и серые фланелевые брюки дают чистую вертикаль и спокойные пропорции.",
-      "constraintLabel": "Слабое место",
-      "constraint": "Гладкий поплин под гладкой шерстью в пасмурном свете выглядит чуть плоско.",
-      "probeLabel": "Замена из твоего шкафа",
-      "probe": "Попробуй молочный мериносовый джемпер вместо рубашки — добавит фактуры без лишнего объёма.",
-      "confirmHint": "Подтверди вещи в шкаф одним касанием:",
-      "buttons": [
-        { "label": "Тёмно-синий шерстяной блейзер", "confirmed": true },
-        { "label": "Серые фланелевые брюки", "confirmed": true },
-        { "label": "Замшевые лоферы", "confirmed": false }
+    "demo": {
+      "beforeLabel": "До",
+      "afterLabel": "После совета",
+      "applyBtn": "Применить совет",
+      "resetBtn": "Сравнить с исходным",
+      "viewBothHint": "Переключай ситуации и смотри, как меняется совет от первого дня к десятому:",
+      "confirmHint": "Отметь, что на тебе сегодня:",
+      "botLinkLabel": "Sprezzo в Telegram",
+      "scenarios": [
+        {
+          "id": "office",
+          "tab": "Офис · Утро 1",
+          "memoryTag": "Утро 1 · только по этому фото",
+          "context": "Офис · пасмурно · 08:14",
+          "beforeImg": "office-before.jpg",
+          "afterImg": "office-after.jpg",
+          "beforeAlt": "Фото у зеркала без лица до совета: тёмно-синий пиджак, голубая рубашка и слишком длинные бежевые чиносы со складками над туфлями",
+          "afterAlt": "То же фото после совета Sprezzo: бежевые чиносы аккуратно подвёрнуты на пару сантиметров, силуэт стал чище",
+          "beforeScore": "6 / 10",
+          "afterScore": "8 / 10",
+          "advice": "Пиджак и брюки хорошо сочетаются по цвету. Но чиносы слишком длинные и собираются складками над туфлями — это утяжеляет силуэт. Подверни их на пару сантиметров, сразу увидишь разницу.",
+          "afterSummary": "Чистая линия у щиколотки — без складок и лишнего объёма.",
+          "items": [
+            { "label": "Тёмно-синий блейзер", "confirmed": true },
+            { "label": "Голубая рубашка", "confirmed": true },
+            { "label": "Бежевые чиносы", "confirmed": false }
+          ]
+        },
+        {
+          "id": "weekend",
+          "tab": "Выходные · Утро 10",
+          "memoryTag": "Утро 10 · помнит ремень из вторника",
+          "context": "Выходные · прогулка · 10:20",
+          "beforeImg": "weekend-before.jpg",
+          "afterImg": "weekend-after.jpg",
+          "beforeAlt": "Фото у зеркала без лица до совета: длинный бежевый свитер навыпуск поверх широких серых шерстяных брюк",
+          "afterAlt": "То же фото после совета Sprezzo: свитер слегка заправлен спереди, виден тонкий тёмно-коричневый ремень, силуэт вытянулся",
+          "beforeScore": "6 / 10",
+          "afterScore": "8 / 10",
+          "advice": "Цвета спокойные, но длинный свитер навыпуск с широкими брюками прячет талию и делает силуэт квадратным. Помнишь тонкий тёмный ремень из вторника? Сделай лёгкую заправку спереди и добавь его.",
+          "afterSummary": "Появилась талия и вытянулись ноги — те же вещи, 10 секунд.",
+          "items": [
+            { "label": "Бежевый свитер", "confirmed": true },
+            { "label": "Широкие серые брюки", "confirmed": true },
+            { "label": "Тёмно-коричневый ремень", "confirmed": false }
+          ]
+        },
+        {
+          "id": "dinner",
+          "tab": "Ужин · Утро 24",
+          "memoryTag": "Утро 24 · знает 18 вещей в шкафу",
+          "context": "Ужин с друзьями · 19:05",
+          "beforeImg": "dinner-before.jpg",
+          "afterImg": "dinner-after.jpg",
+          "beforeAlt": "Вечернее фото у зеркала без лица до совета: оливковый шерстяной овершот поверх спортивной серой футболки с ярким оранжевым принтом",
+          "afterAlt": "То же вечернее фото после совета Sprezzo: вместо спортивной футболки под тем же овершотом спокойный молочный джемпер",
+          "beforeScore": "6 / 10",
+          "afterScore": "8 / 10",
+          "advice": "Овершот, тёмные джинсы и замшевые ботинки сидят отлично, но яркий спортивный принт на футболке спорит с ними. Поменяй её на молочный мериносовый джемпер из прошлого четверга.",
+          "afterSummary": "Одна замена из твоего же шкафа — образ стал спокойным и цельным.",
+          "items": [
+            { "label": "Оливковый овершот", "confirmed": true },
+            { "label": "Тёмные джинсы", "confirmed": true },
+            { "label": "Молочный джемпер", "confirmed": false }
+          ]
+        }
       ]
     },
-    "how": {
-      "kicker": "01 · Как работает",
-      "h2": "Привычка на десять секунд перед выходом",
-      "sub": "Никаких выходных с фотоаппаратом у вешалок. Три коротких действия, которые экономят утро.",
-      "steps": [
+    "evolution": {
+      "kicker": "Чем это отличается от обычного ChatGPT",
+      "h2": "На тридцатое утро он полезнее, чем в первый день",
+      "sub": "Разовый совет по фотографии даст любой чат-бот. Сила Sprezzo — в том, что он помнит твой шкаф и не пытается ничего тебе продать.",
+      "stages": [
         {
-          "num": "01",
-          "title": "Проверь образ перед дверью",
-          "body": "При желании допиши пару слов — повод или погоду — и сразу увидишь, что стоит поменять до выхода из дома."
+          "time": "День 1",
+          "title": "Посмотри на себя перед выходом",
+          "body": "Пришли фото у зеркала — можно без лица — и получи один конкретный проверяемый совет без дежурных комплиментов."
         },
         {
-          "num": "02",
-          "title": "Шкаф наполняется сам",
-          "body": "Отмечай надетые вещи кнопками прямо под разбором. Через пару недель бот знает твой реальный гардероб без ручных списков."
+          "time": "Через 2 недели",
+          "title": "Sprezzo уже знает твой гардероб",
+          "body": "Каждое утро отмечаешь надетые вещи в одно касание. Без выходных с фотоаппаратом у вешалок и без анкет."
         },
         {
-          "num": "03",
-          "title": "Собирай образы и чемодан из своих вещей",
-          "body": "Команда /outfit подскажет образ на день, /capsule соберёт поездку на три дня, /digest напомнит про забытые вещи. Тон и ориентиры стиля меняются прямо в чате."
+          "time": "Через 2 месяца",
+          "title": "Носишь лучше то, что уже купил",
+          "body": "Предлагает замены прямо из твоего шкафа, собирает чемодан в поездку и напоминает про отличные вещи, которые запылились на полке."
+        }
+      ]
+    },
+    "scenarios": {
+      "kicker": "Знакомо?",
+      "h2": "Для моментов, когда стоишь перед открытым шкафом",
+      "items": [
+        {
+          "title": "Шкаф полон, а надеть нечего.",
+          "body": "Sprezzo предложит сочетания из твоих вещей, которые ты ещё не пробовал."
+        },
+        {
+          "title": "Через десять минут выходить, и что-то не так.",
+          "body": "Отправь фотографию и получи один конкретный совет, что поправить прямо сейчас."
+        },
+        {
+          "title": "Летишь на три дня в командировку с ручной кладью.",
+          "body": "Соберёт готовые комплекты из твоих вещей под погоду и встречи."
+        },
+        {
+          "title": "Купил отличную куртку — и ни разу её не надел.",
+          "body": "Напомнит о ней и подскажет, с чем из твоего шкафа её носить."
         }
       ]
     },
     "video": {
-      "kicker": "02 · Демо за минуту",
-      "h2": "Как выглядит бот в Telegram",
-      "sub": "Переключайся на любой момент — от утреннего снимка до капсулы в командировку.",
+      "kicker": "Видеодемо · 1 минута",
+      "h2": "Как это выглядит в Telegram",
+      "sub": "Можно переключиться на любой эпизод или посмотреть всю минуту целиком.",
       "statusMp4Ready": "Демо на 60 секунд",
       "statusStoryboard": "Сценарий в 6 сценах",
       "captionTrackLabel": "Русские субтитры",
@@ -235,33 +413,55 @@
       "transcriptSummary": "Читать полную расшифровку и скачать субтитры",
       "downloadCaptions": "Скачать файл субтитров",
       "chapters": [
-        { "id": "S1", "time": "00:00", "seconds": 0, "label": "Утреннее фото", "uiHint": "Telegram · одно фото у зеркала, без анкет" },
-        { "id": "S2", "time": "00:10", "seconds": 10, "label": "Разбор 8/10", "uiHint": "@SpezzoBot · 4 прямые строки за секунды" },
-        { "id": "S3", "time": "00:22", "seconds": 22, "label": "Шкаф в 1 тап", "uiHint": "Кнопки под ответом · подтверждение в касание" },
-        { "id": "S4", "time": "00:34", "seconds": 34, "label": "Капсула в поездку", "uiHint": "/capsule 3 командировка · дождь" },
-        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Приватность", "uiHint": "Без GPS и данных камеры · /delete_me" },
-        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Превью", "uiHint": "Бесплатно по инвайту · /invite КОД" }
+        { "id": "S1", "time": "00:00", "seconds": 0, "label": "Утреннее фото", "uiHint": "Одно фото у зеркала в Telegram — без анкет" },
+        { "id": "S2", "time": "00:10", "seconds": 10, "label": "Честный совет", "uiHint": "Оценка и одна конкретная правка за секунды" },
+        { "id": "S3", "time": "00:22", "seconds": 22, "label": "Память шкафа", "uiHint": "Отмечаешь вещи под ответом в одно касание" },
+        { "id": "S4", "time": "00:34", "seconds": 34, "label": "Чемодан в поездку", "uiHint": "Комплекты на три дня из твоих же вещей" },
+        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Приватность", "uiHint": "Без GPS и данных камеры · удаление одной командой" },
+        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Ранний доступ", "uiHint": "Бесплатно по приглашениям · бот в Telegram" }
       ]
     },
     "privacy": {
-      "kicker": "03 · Приватность",
-      "h2": "Три простых обещания",
-      "sub": "Твои фото остаются только твоими — без рекламных профилей и передачи в обучение.",
+      "kicker": "Приватность",
+      "h2": "Отправлять фото из дома — личное дело. Вот честные ответы.",
+      "sub": "Никаких рекламных профилей, живых модераторов и продажи твоих данных.",
       "pillars": [
         {
           "title": "Фото без геолокации и данных камеры",
-          "body": "GPS-координаты и технические данные камеры стираются до сохранения. Лица не распознаются и не оцениваются."
+          "body": "GPS-координаты и технические данные камеры стираются ещё до сохранения."
         },
         {
-          "title": "Не обучаем модели и не показываем рекламу",
-          "body": "Твои снимки не используются для обучения ИИ, а в ответах никогда нет рекламы и навязанных ссылок на магазины."
+          "title": "Без обучения моделей и без рекламы",
+          "body": "Твои фото не используются для обучения ИИ, а в ответах нет рекламы и ссылок на магазины."
         },
         {
-          "title": "Полный экспорт и удаление одной командой",
-          "body": "Команда /export выгружает всё, что ты сохранил, а /delete_me безвозвратно стирает все записи и фотографии."
+          "title": "Полный экспорт и удаление в любой момент",
+          "body": "Выгрузка всего гардероба или полное удаление аккаунта и всех фото одной командой."
         }
       ],
-      "techSummary": "Технические детали и открытый код",
+      "faq": [
+        {
+          "q": "Можно фотографироваться без лица?",
+          "a": "Да. Держи телефон перед лицом или обрежь кадр по подбородок — прямо как на примерах выше. Sprezzo оценивает только одежду, посадку и пропорции."
+        },
+        {
+          "q": "Какая AI-модель анализирует фотографии?",
+          "a": "Фото разбирает коммерческий OpenAI API (gpt-4o-mini / gpt-4.1, с опциональным резервом через Gemini API) на тарифе, где данные пользователей не идут в обучение моделей."
+        },
+        {
+          "q": "Кто из людей может увидеть мои фото?",
+          "a": "Никто. В системе нет живых стилистов, модераторов и админки для просмотра чужих фотографий."
+        },
+        {
+          "q": "Сколько времени хранятся оригиналы?",
+          "a": "Пока ты сам их не удалишь — чтобы ты мог просматривать историю своих образов внутри приложения."
+        },
+        {
+          "q": "Можно удалить фото, сохранив информацию о вещи в шкафу?",
+          "a": "Сейчас можно удалить отдельную вещь или стереть весь аккаунт со всеми фотографиями одной командой; удаление только исходного фото с сохранением карточки вещи — следующая задача в раннем доступе."
+        }
+      ],
+      "techSummary": "Технические детали и открытый код (MIT)",
       "techItems": [
         "EXIF и GPS вырезаются в памяти до записи; доступ к личным фото открывается только по временным подписанным ссылкам (до 15 минут).",
         "Адреса листа ожидания хранятся в отдельной таблице, изолированной от данных бота, и никому не передаются.",
@@ -269,23 +469,36 @@
       ],
       "techGithubLabel": "Посмотреть исходный код на GitHub (MIT)"
     },
-    "waitlist": {
-      "kicker": "04 · Приглашение",
-      "h2": "Запросить доступ в закрытое превью",
-      "facts": [
-        "Пускаем друзей и небольшие волны каждую неделю — код приглашения обычно приходит за 3–7 дней.",
-        "Закрытое превью полностью бесплатно (без карты и подписки). Уже есть код? Отправь /invite КОД боту @SpezzoBot."
+    "founder": {
+      "kicker": "Зачем я это сделал",
+      "h2": "Большинство сервисов про моду хотят, чтобы ты купил ещё одну куртку.",
+      "body": [
+        "Я сделал Sprezzo сначала для себя. Мне хотелось получать утром честный второй взгляд — без дежурных комплиментов и без алгоритма, который подсовывает ссылки на магазины.",
+        "Через пару недель стало понятно, что главная польза даже не в разовой критике, а в памяти: бот запоминает мой реальный шкаф и помогает лучше носить то, что я уже купил.",
+        "Сейчас Sprezzo открыт в бесплатном раннем доступе и с открытым кодом — проверяем, насколько это полезно другим людям."
       ],
+      "signature": "Александр Ложечкин · создатель Sprezzo"
+    },
+    "waitlist": {
+      "kicker": "Ранний доступ",
+      "h2": "Попробуй Sprezzo на своём гардеробе",
+      "facts": [
+        "Каждую неделю приглашаем новых пользователей — код обычно приходит за 3–7 дней.",
+        "Участие в раннем доступе полностью бесплатно (без карты и подписки)."
+      ],
+      "alreadyHaveCodeBefore": "Уже есть код приглашения? Открой ",
+      "alreadyHaveCodeLink": "Sprezzo в Telegram",
+      "alreadyHaveCodeAfter": " и отправь /invite и свой код.",
       "emailLabel": "Почта",
       "emailPlaceholder": "name@domain.com",
       "noteLabel": "От кого узнал (необязательно)",
       "notePlaceholder": "Имя друга, Telegram или GitHub",
-      "submitBtn": "Запросить инвайт",
+      "submitBtn": "Получить приглашение",
       "finePrint": "Почта нужна только для отправки кода приглашения. Без рассылок и спама.",
       "messages": {
         "invalid": "Укажи, пожалуйста, корректный адрес почты.",
         "sending": "Сохраняем заявку...",
-        "success": "Записали. Пришлём персональный код приглашения, как только откроется ближайшая волна.",
+        "success": "Записали. Пришлём персональный код приглашения в ближайшей еженедельной волне.",
         "duplicate": "Эта почта уже в списке — место за тобой сохранено.",
         "ratelimit": "Слишком много попыток с этой сети. Попробуй снова через час.",
         "error": "Не удалось отправить заявку прямо сейчас. Попробуй ещё раз чуть позже."
@@ -293,8 +506,9 @@
     },
     "footer": {
       "tagline": "Sprezzo · sprezzo.app",
+      "botLink": "Открыть в Telegram",
       "github": "GitHub (MIT)",
-      "legal": "Условия и приватность — внутри @SpezzoBot"
+      "legal": "Условия и приватность — внутри бота"
     }
   },
   "de": {
@@ -302,80 +516,151 @@
     "ogLocale": "de_DE",
     "path": "/de/",
     "canonical": "https://sprezzo.app/de/",
-    "title": "Sprezzo — Ehrliches Outfit-Feedback aus einem Morgenfoto",
-    "description": "Ein Spiegel-Foto in Telegram genügt: vier direkte Zeilen Stilkritik und ein Kleiderschrank, der sich nebenbei selbst aufbaut. Kostenloses Private Preview auf Einladung.",
+    "title": "Sprezzo — Ein besseres Outfit hängt wahrscheinlich schon in deinem Schrank",
+    "description": "Sende morgens ein Spiegelfoto in Telegram. Bekomme heute einen konkreten Tipp, während Sprezzo nach und nach deine Garderobe kennenlernt. Kostenlos im Early Access.",
     "a11y": {
       "brandLogoAlt": "Sprezzo-Logo",
       "primaryNav": "Hauptnavigation",
       "langSwitcher": "Sprachauswahl",
       "demoChapters": "Kapitel der Video-Demo",
-      "telegramPreview": "Beispiel eines Telegram-Chats mit Sprezzo"
+      "exampleTabs": "Interaktive Outfit-Beispiele",
+      "telegramPreview": "Interaktives Vorher-Nachher-Beispiel mit Sprezzo"
     },
     "nav": {
-      "how": "Ablauf",
+      "evolution": "Wie es mitwächst",
+      "scenarios": "Kommt dir bekannt vor?",
       "video": "1-Min-Demo",
       "privacy": "Datenschutz",
-      "waitlist": "Einladung"
+      "waitlist": "Early Access"
     },
     "hero": {
-      "eyebrow": "Private Preview · Kostenlos auf Einladung",
-      "h1": "Vier ehrliche Zeilen zu deinem Outfit. Ohne Einrichtung.",
-      "lead": "Sende morgens ein Foto in Telegram — du bekommst direktes Feedback, während dein echter Schrank im Hintergrund entsteht.",
-      "ctaPrimary": "Einladung anfragen",
-      "ctaSecondary": "1-Minuten-Demo ansehen",
+      "eyebrow": "Early Access · Kostenlos in Telegram",
+      "h1": "Ein besseres Outfit hängt wahrscheinlich schon in deinem Schrank.",
+      "lead": "Sende morgens ein Spiegelfoto in Telegram. Bekomme heute eine konkrete Verbesserung — während Sprezzo nach und nach deine echte Garderobe kennenlernt.",
+      "ctaPrimary": "Einladung erhalten",
+      "ctaSecondary": "Weiteres Beispiel ansehen",
       "proofs": [
-        "Kein Katalogisieren nötig",
-        "Keine Schmeichelei, keine Kauf-Links",
-        "Privat & Open Source (MIT)"
+        "Auch ohne Gesicht",
+        "Keine Kauf-Links",
+        "Kein Schrank-Setup nötig"
       ]
     },
-    "chat": {
-      "botHandle": "@SpezzoBot",
-      "botSubtitle": "Telegram · Morgen-Check",
-      "photoAlt": "Redaktionelle Illustration eines Outfits: marineblauer Wollblazer, mittelgraue Flanellhose und dunkelbraune Rauleder-Loafer",
-      "photoCaption": "Büro · 12 °C · bewölkt",
-      "photoTime": "08:14",
-      "replyTime": "08:14",
-      "score": "8 / 10",
-      "whatWorksLabel": "Was trägt",
-      "whatWorks": "Marineblauer Wollblazer und mittelgraue Flanellhose bilden eine ruhige, klare Linie.",
-      "constraintLabel": "Schwachstelle",
-      "constraint": "Glatter Popeline unter glatter Wolle wirkt im Morgenlicht etwas flach.",
-      "probeLabel": "Ein Tausch aus deinem Schrank",
-      "probe": "Tausche das Hemd gegen deinen cremefarbenen Merino-Pullover — bringt mehr Struktur ins Outfit.",
-      "confirmHint": "Getragene Teile mit einem Tipp im Schrank sichern:",
-      "buttons": [
-        { "label": "Marineblauer Wollblazer", "confirmed": true },
-        { "label": "Mittelgraue Flanellhose", "confirmed": true },
-        { "label": "Dunkelbraune Rauleder-Loafer", "confirmed": false }
+    "demo": {
+      "beforeLabel": "Vorher",
+      "afterLabel": "Nach Sprezzo",
+      "applyBtn": "Tipp anwenden",
+      "resetBtn": "Mit Original vergleichen",
+      "viewBothHint": "Wechsle die Situation und sieh den Unterschied zwischen Tag 1 und Tag 10:",
+      "confirmHint": "Hake ab, was du heute trägst:",
+      "botLinkLabel": "Sprezzo in Telegram",
+      "scenarios": [
+        {
+          "id": "office",
+          "tab": "Büro · Tag 1",
+          "memoryTag": "Tag 1 · nur aus diesem Foto",
+          "context": "Büro · bewölkt · 08:14",
+          "beforeImg": "office-before.jpg",
+          "afterImg": "office-after.jpg",
+          "beforeAlt": "Spiegelfoto ohne Gesicht vor dem Tipp: marineblauer Blazer, hellblaues Hemd und zu lange beige Chinos mit Falten über den Schuhen",
+          "afterAlt": "Dasselbe Spiegelfoto nach dem Sprezzo-Tipp: die Chinos sind sauber am Knöchel umgeschlagen und fallen gerade",
+          "beforeScore": "6 / 10",
+          "afterScore": "8 / 10",
+          "advice": "Blazer und Chinos passen farblich gut zusammen. Aber die Hose ist zu lang und staucht sich über den Schuhen. Schlag sie zwei Zentimeter um — die Linie wirkt sofort deutlich ruhiger.",
+          "afterSummary": "Sauberer Abschluss am Knöchel — sofort klarere Proportionen.",
+          "items": [
+            { "label": "Marineblauer Wollblazer", "confirmed": true },
+            { "label": "Hellblaues Hemd", "confirmed": true },
+            { "label": "Beige Chinos", "confirmed": false }
+          ]
+        },
+        {
+          "id": "weekend",
+          "tab": "Wochenende · Tag 10",
+          "memoryTag": "Tag 10 · kennt deinen Gürtel vom Dienstag",
+          "context": "Wochenende · unterwegs · 10:20",
+          "beforeImg": "weekend-before.jpg",
+          "afterImg": "weekend-after.jpg",
+          "beforeAlt": "Spiegelfoto ohne Gesicht vor dem Tipp: langer beigefarbener Pullover komplett über einer weiten grauen Wollhose getragen",
+          "afterAlt": "Dasselbe Spiegelfoto nach dem Sprezzo-Tipp: Pullover vorne locker eingesteckt mit schmalem dunkelbraunem Ledergürtel",
+          "beforeScore": "6 / 10",
+          "afterScore": "8 / 10",
+          "advice": "Ruhige Farben, aber der lange Pullover über der weiten Hose schluckt die Taille und macht die Silhouette kastenförmig. Erinnerst du dich an den schmalen braunen Gürtel vom Dienstag? Vorne locker einstecken, Gürtel dazu.",
+          "afterSummary": "Definierte Taille, längere Beinlinie — dieselben Sachen, 10 Sekunden.",
+          "items": [
+            { "label": "Beigefarbener Strickpullover", "confirmed": true },
+            { "label": "Weite graue Wollhose", "confirmed": true },
+            { "label": "Dunkelbrauner Ledergürtel", "confirmed": false }
+          ]
+        },
+        {
+          "id": "dinner",
+          "tab": "Abendessen · Tag 24",
+          "memoryTag": "Tag 24 · kennt 18 Teile im Schrank",
+          "context": "Abendessen mit Freunden · 19:05",
+          "beforeImg": "dinner-before.jpg",
+          "afterImg": "dinner-after.jpg",
+          "beforeAlt": "Abendliches Spiegelfoto ohne Gesicht vor dem Tipp: olivgrünes Woll-Overshirt über einem grellen Sport-T-Shirt mit orangefarbenem Druck",
+          "afterAlt": "Dasselbe Spiegelfoto nach dem Sprezzo-Tipp: ruhiger cremefarbener Merino-Pullover statt Sport-T-Shirt unter demselben Overshirt",
+          "beforeScore": "6 / 10",
+          "afterScore": "8 / 10",
+          "advice": "Overshirt, dunkle Jeans und Rauleder-Boots sitzen stark — aber der grelle Sport-Print darunter beißt sich mit dem Rest. Tausche das Shirt gegen deinen cremefarbenen Merino-Pullover vom letzten Donnerstag.",
+          "afterSummary": "Ein Teil aus dem eigenen Schrank getauscht — sofort ruhig und stimmig.",
+          "items": [
+            { "label": "Olivgrünes Woll-Overshirt", "confirmed": true },
+            { "label": "Dunkle Jeans", "confirmed": true },
+            { "label": "Cremefarbener Merino-Pullover", "confirmed": false }
+          ]
+        }
       ]
     },
-    "how": {
-      "kicker": "01 · Ablauf",
-      "h2": "Gemacht für zehn Sekunden am Morgen",
-      "sub": "Keine Katalog-Wochenenden am Kleiderschrank. Drei kleine Routinen, die sich jede Woche auszahlen.",
-      "steps": [
+    "evolution": {
+      "kicker": "Warum es mehr ist als ein einzelner Chat",
+      "h2": "Am dreißigsten Morgen wertvoller als am ersten",
+      "sub": "Einen einzelnen Kommentar liefert jeder Chatbot. Sprezzo merkt sich deine echte Garderobe — und will dir nichts verkaufen.",
+      "stages": [
         {
-          "num": "01",
-          "title": "Kurz prüfen, bevor du losgehst",
-          "body": "Ergänze bei Bedarf Anlass oder Wetter — und sieh sofort, welcher eine Handgriff das Outfit stimmiger macht."
+          "time": "Tag 1",
+          "title": "Ein klarer Handgriff vor dem Ausgehen",
+          "body": "Schick ein Spiegelfoto — gern auch ohne Gesicht — und erhalte einen konkreten, nachprüfbaren Tipp statt höflicher Schmeichelei."
         },
         {
-          "num": "02",
-          "title": "Dein Schrank wächst nebenbei mit",
-          "body": "Bestätige getragene Teile direkt unter der Antwort. Nach wenigen Tagen kennt der Bot deine echte Garderobe ganz ohne Listenpflege."
+          "time": "Woche 2",
+          "title": "Er kennt deinen echten Kleiderschrank",
+          "body": "Morgens hakst du getragene Teile mit einem Tipp ab. Keine Katalog-Wochenenden, keine Fragebögen."
         },
         {
-          "num": "03",
-          "title": "Outfits & Reisekapseln aus eigenen Sachen",
-          "body": "/outfit hilft am Morgen, /capsule packt für drei Tage, /digest holt vergessene Stücke zurück. Tonfall und Stilrichtung änderst du einfach im Chat."
+          "time": "Monat 2",
+          "title": "Mehr herausholen aus dem, was du schon hast",
+          "body": "Schlägt Alternativen aus deinem eigenen Schrank vor, packt deine Drei-Tage-Reisekapsel und erinnert an gute Stücke, die du kaum trägst."
+        }
+      ]
+    },
+    "scenarios": {
+      "kicker": "Kommt dir das bekannt vor?",
+      "h2": "Für die Momente direkt vor dem offenen Schrank",
+      "items": [
+        {
+          "title": "Der Schrank ist voll — und trotzdem nichts anzuziehen.",
+          "body": "Sprezzo schlägt Kombinationen aus deinen vorhandenen Sachen vor, an die du noch nicht gedacht hast."
+        },
+        {
+          "title": "In zehn Minuten musst du los, und irgendetwas stimmt nicht.",
+          "body": "Ein Foto reicht für den einen konkreten Handgriff, der das Outfit sofort rund macht."
+        },
+        {
+          "title": "Drei Tage Geschäftsreise nur mit Handgepäck.",
+          "body": "Stellt fertige Kombinationen aus deiner echten Garderobe passend zu Wetter und Terminen zusammen."
+        },
+        {
+          "title": "Eine tolle Jacke gekauft — und noch kein einziges Mal getragen.",
+          "body": "Erinnert dich daran und zeigt dir, womit aus deinem Schrank sie am besten funktioniert."
         }
       ]
     },
     "video": {
-      "kicker": "02 · 1-Minuten-Demo",
-      "h2": "Der Telegram-Bot im Einsatz",
-      "sub": "Spring direkt zu jedem Schritt — vom Morgenfoto bis zur Drei-Tage-Reisekapsel.",
+      "kicker": "1-Minuten-Demo",
+      "h2": "So sieht ein Morgen in Telegram aus",
+      "sub": "Spring direkt zu einem Schritt oder sieh dir die komplette Minute an.",
       "statusMp4Ready": "60-Sekunden-Demo",
       "statusStoryboard": "Ablauf in 6 Schritten",
       "captionTrackLabel": "Deutsche Untertitel",
@@ -384,33 +669,55 @@
       "transcriptSummary": "Vollständiges Transkript lesen & Untertitel laden",
       "downloadCaptions": "Untertiteldatei laden",
       "chapters": [
-        { "id": "S1", "time": "00:00", "seconds": 0, "label": "Morgenfoto", "uiHint": "Telegram · 1 Foto vor dem Spiegel, ohne Setup" },
-        { "id": "S2", "time": "00:10", "seconds": 10, "label": "Kritik 8/10", "uiHint": "@SpezzoBot · 4 direkte Zeilen in Sekunden" },
-        { "id": "S3", "time": "00:22", "seconds": 22, "label": "1-Tipp-Schrank", "uiHint": "Inline-Buttons · Teile direkt bestätigen" },
-        { "id": "S4", "time": "00:34", "seconds": 34, "label": "Reisekapsel", "uiHint": "/capsule 3 Geschäftsreise · Regen" },
-        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Datenschutz", "uiHint": "Ohne GPS & Kameradaten · /delete_me" },
-        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Preview", "uiHint": "Kostenlos auf Einladung · /invite CODE" }
+        { "id": "S1", "time": "00:00", "seconds": 0, "label": "Morgenfoto", "uiHint": "Ein Spiegelfoto in Telegram — ohne Setup" },
+        { "id": "S2", "time": "00:10", "seconds": 10, "label": "Direkter Tipp", "uiHint": "Wertung + ein konkreter Handgriff in Sekunden" },
+        { "id": "S3", "time": "00:22", "seconds": 22, "label": "Schrank-Gedächtnis", "uiHint": "Getragene Teile mit einem Tipp bestätigen" },
+        { "id": "S4", "time": "00:34", "seconds": 34, "label": "Reisekapsel", "uiHint": "Drei-Tage-Packliste aus eigenen Sachen" },
+        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Datenschutz", "uiHint": "Ohne GPS & Kameradaten · sofortige Löschung" },
+        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Early Access", "uiHint": "Kostenlos auf Einladung · Sprezzo in Telegram" }
       ]
     },
     "privacy": {
-      "kicker": "03 · Datenschutz",
-      "h2": "Drei klare Versprechen",
-      "sub": "Deine Fotos bleiben dein privates Archiv — kein Werbeprofil und kein Trainingsmaterial.",
+      "kicker": "Datenschutz",
+      "h2": "Spiegelfotos von zu Hause sind privat. Hier sind die klaren Antworten.",
+      "sub": "Keine Werbeprofile, keine menschlichen Prüfer, keine Kauf-Anreize.",
       "pillars": [
         {
           "title": "Fotos ohne Standort- und Kameradaten",
-          "body": "GPS-Koordinaten und Kameradaten werden vor dem Speichern entfernt. Gesichtserkennung findet nicht statt."
+          "body": "GPS-Koordinaten und Kameradaten werden noch vor dem Speichern entfernt."
         },
         {
           "title": "Kein Modell-Training, keine Werbung",
-          "body": "Deine Bilder werden niemals zum Trainieren von KI genutzt — und es gibt weder Werbung noch Kauf-Links."
+          "body": "Deine Fotos werden nie für KI-Training genutzt — und es gibt keine Kauf-Links oder Werbung."
         },
         {
-          "title": "Export und Löschung mit einem Befehl",
-          "body": "Mit /export lädst du deine gespeicherte Garderobe herunter; /delete_me löscht alle Einträge und Fotos dauerhaft."
+          "title": "Export und Löschung jederzeit",
+          "body": "Komplette Garderobe herunterladen oder Konto samt aller Fotos mit einem Befehl löschen."
         }
       ],
-      "techSummary": "Technische Details & Open Source",
+      "faq": [
+        {
+          "q": "Kann ich Fotos ohne Gesicht machen?",
+          "a": "Ja. Halte einfach das Smartphone vors Gesicht oder schneide unterhalb des Kinns ab — genau wie in den Beispielen oben. Sprezzo bewertet nur Kleidung, Passform und Proportionen."
+        },
+        {
+          "q": "Welches KI-Modell analysiert meine Fotos?",
+          "a": "Die Analyse läuft über die kommerzielle OpenAI-API (gpt-4o-mini / gpt-4.1, optional mit Gemini-API-Fallback) unter API-Bedingungen ohne Modell-Training auf Nutzerdaten."
+        },
+        {
+          "q": "Kann irgendein Mensch meine Fotos sehen?",
+          "a": "Nein. Es gibt keine menschlichen Stylisten, keine Moderatoren und keine Admin-Galerie für Nutzerfotos."
+        },
+        {
+          "q": "Wie lange werden die Originale gespeichert?",
+          "a": "Solange du sie nicht löschst, damit du deinen Outfit-Verlauf in der App ansehen kannst."
+        },
+        {
+          "q": "Kann ich ein Foto löschen und das Kleidungsstück im Schrank behalten?",
+          "a": "Aktuell kannst du einzelne Kleidungsstücke oder dein komplettes Konto samt Fotos löschen; das Entfernen einzelner Originalfotos bei Erhalt des Schrankeintrags steht als Nächstes auf unserer Early-Access-Roadmap."
+        }
+      ],
+      "techSummary": "Technische Details & Open Source (MIT)",
       "techItems": [
         "EXIF- und GPS-Metadaten werden im Arbeitsspeicher gestrichen; Bilder sind nur über kurzlebige signierte Links (15 Min.) abrufbar.",
         "E-Mail-Adressen der Warteliste liegen in einer getrennten Tabelle ohne Verbindung zu deinen Bot-Daten.",
@@ -418,23 +725,36 @@
       ],
       "techGithubLabel": "Quellcode auf GitHub ansehen (MIT)"
     },
-    "waitlist": {
-      "kicker": "04 · Einladung",
-      "h2": "Zugang zum Private Preview anfragen",
-      "facts": [
-        "Wir laden wöchentlich Freunde und kleine Gruppen ein — dein Einladungscode kommt meist innerhalb von 3–7 Tagen.",
-        "Das Private Preview ist komplett kostenlos (keine Karte, kein Abo). Du hast schon einen Code? Sende /invite CODE an @SpezzoBot."
+    "founder": {
+      "kicker": "Warum ich das gebaut habe",
+      "h2": "Die meisten Mode-Apps wollen, dass du noch eine Jacke kaufst.",
+      "body": [
+        "Ich habe Sprezzo zuerst für mich selbst gebaut. Morgens wollte ich eine ehrliche zweite Meinung — keine höflichen Floskeln und ganz sicher keinen Algorithmus mit Affiliate-Links.",
+        "Nach zwei Wochen merkte ich: Der eigentliche Wert ist nicht der einzelne Morgen-Tipp, sondern dass Sprezzo meinen Schrank kennt und mir hilft, meine vorhandenen Sachen besser zu tragen.",
+        "Im Early Access ist alles kostenlos und Open Source, während wir prüfen, ob es auch anderen hilft."
       ],
+      "signature": "Alexander Lozhechkin · Gründer von Sprezzo"
+    },
+    "waitlist": {
+      "kicker": "Early Access",
+      "h2": "Teste Sprezzo mit deinem eigenen Schrank",
+      "facts": [
+        "Wir laden jede Woche neue Nutzer ein — dein Code kommt meist innerhalb von 3–7 Tagen.",
+        "Die Teilnahme im Early Access ist komplett kostenlos (keine Karte, kein Abo)."
+      ],
+      "alreadyHaveCodeBefore": "Du hast schon einen Code? Öffne ",
+      "alreadyHaveCodeLink": "Sprezzo in Telegram",
+      "alreadyHaveCodeAfter": " und sende /invite gefolgt von deinem Code.",
       "emailLabel": "E-Mail",
       "emailPlaceholder": "name@domain.de",
       "noteLabel": "Wie hast du von uns erfahren? (optional)",
       "notePlaceholder": "Name, Telegram oder GitHub",
-      "submitBtn": "Einladung anfragen",
+      "submitBtn": "Einladung erhalten",
       "finePrint": "Wird ausschließlich für deinen Einladungscode genutzt. Kein Newsletter, kein Spam.",
       "messages": {
         "invalid": "Bitte gib eine gültige E-Mail-Adresse ein.",
         "sending": "Anfrage wird gespeichert...",
-        "success": "Notiert. Wir senden dir deinen Einladungscode, sobald die nächste Gruppe startet.",
+        "success": "Notiert. Wir senden dir deinen Einladungscode in der nächsten wöchentlichen Gruppe.",
         "duplicate": "Diese Adresse steht bereits auf der Liste — dein Platz bleibt reserviert.",
         "ratelimit": "Zu viele Versuche aus diesem Netzwerk. Bitte versuche es in einer Stunde erneut.",
         "error": "Die Warteliste ist kurzfristig nicht erreichbar. Bitte versuche es gleich noch einmal."
@@ -442,8 +762,9 @@
     },
     "footer": {
       "tagline": "Sprezzo · sprezzo.app",
+      "botLink": "In Telegram öffnen",
       "github": "GitHub (MIT)",
-      "legal": "Hinweise & Datenschutz in @SpezzoBot"
+      "legal": "Hinweise & Datenschutz im Bot"
     }
   }
 }

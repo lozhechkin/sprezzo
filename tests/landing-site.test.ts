@@ -55,7 +55,12 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
       'assets/brand-mark.svg',
       'assets/logo-mark.png',
       'assets/favicon.png',
-      'assets/sample-outfit.png',
+      'assets/examples/office-before.jpg',
+      'assets/examples/office-after.jpg',
+      'assets/examples/weekend-before.jpg',
+      'assets/examples/weekend-after.jpg',
+      'assets/examples/dinner-before.jpg',
+      'assets/examples/dinner-after.jpg',
       'assets/og-sprezzo.svg',
       'assets/video-poster-en.svg',
       'assets/video-poster-ru.svg',
@@ -88,9 +93,18 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
       expect(html).toContain('<link rel="alternate" hreflang="ru" href="https://sprezzo.app/ru/" />');
       expect(html).toContain('<link rel="alternate" hreflang="de" href="https://sprezzo.app/de/" />');
       expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://sprezzo.app/" />');
-      expect(html).toContain('class="tg-chat"');
+      expect(html).toContain('class="ba-studio"');
+      expect(html).toContain('data-example-tab="office"');
+      expect(html).toContain('data-example-tab="weekend"');
+      expect(html).toContain('data-example-tab="dinner"');
+      expect(html).toContain('data-ba-toggle');
       expect(html).toContain('data-closet-chip');
-      expect(html).toMatch(/\/assets\/sample-outfit\.png\?v=[0-9a-f]{8}/);
+      expect(html).toMatch(/\/assets\/examples\/office-before\.jpg\?v=[0-9a-f]{8}/);
+      expect(html).toMatch(/\/assets\/examples\/office-after\.jpg\?v=[0-9a-f]{8}/);
+      expect(html).toContain('href="https://t.me/SpezzoBot"');
+      expect(html).toContain('id="evolution"');
+      expect(html).toContain('id="scenarios"');
+      expect(html).toContain('id="founder"');
       expect(html).toContain(`data-video-slot="${spec.lang}"`);
       expect(html).toMatch(
         new RegExp(`<source src="/assets/videos/sprezzo-promo-${spec.lang}\\.mp4\\?v=[0-9a-f]{8}" type="video/mp4" />`)
@@ -135,11 +149,17 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
         /English,\s*Russian|Englisch\s+und\s+Russisch|на\s+русском,\s*английском|EN\s*\/\s*RU\s*\/\s*DE/i
       );
 
-      // Main Privacy section keeps exactly 3 clear human promises + collapsed Technical details disclosure
+      // Main Privacy section keeps exactly 3 clear human promises, 5 straight FAQ rows & collapsed Technical details
       const privacyMatch = mainHtml.match(/<section class="section" id="privacy"[\s\S]*?<\/section>/i);
       expect(privacyMatch).not.toBeNull();
       expect((privacyMatch![0].match(/class="rule-item"/g) ?? []).length).toBe(3);
+      expect((privacyMatch![0].match(/class="faq-row"/g) ?? []).length).toBe(5);
       expect(privacyMatch![0]).toContain('class="tech-details"');
+
+      // Scenarios & evolution stay free of bot slash-command syntax (/outfit, /capsule, /digest)
+      const scenariosMatch = mainHtml.match(/<section class="section" id="scenarios"[\s\S]*?<\/section>/i);
+      expect(scenariosMatch).not.toBeNull();
+      expect(scenariosMatch![0]).not.toMatch(/\/outfit|\/capsule|\/digest/);
     }
 
     // LDS v1 Anti-Slop CSS guardrails: no gradients, blur, drop shadows, or pill eyebrow badges
@@ -178,8 +198,19 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
 
       const vtt = readFileSync(resolve(distRoot, `assets/videos/sprezzo-promo-${loc}.vtt`), 'utf-8');
       expect(vtt.startsWith('WEBVTT')).toBe(true);
-      expect(vtt).toContain('00:00.000 --> 00:10.000');
-      expect(vtt).toContain('00:53.000 --> 01:00.000');
+      const cueMatches = [...vtt.matchAll(/(\d{2}):(\d{2}\.\d{3}) --> (\d{2}):(\d{2}\.\d{3})/g)];
+      expect(cueMatches.length).toBe(6);
+      let prevEnd = -1;
+      for (const m of cueMatches) {
+        const start = Number(m[1]) * 60 + Number(m[2]);
+        const end = Number(m[3]) * 60 + Number(m[4]);
+        expect(end).toBeGreaterThan(start);
+        if (prevEnd >= 0) {
+          // Strict non-overlapping gap (>= 0.30s) so chapter seeks never stack two captions
+          expect(start - prevEnd).toBeGreaterThanOrEqual(0.3);
+        }
+        prevEnd = end;
+      }
     }
   });
 
