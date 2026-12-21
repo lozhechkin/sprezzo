@@ -1,5 +1,43 @@
 (() => {
-  // 0) Interactive 1-tap closet confirmation chips in the Hero Telegram example
+  // 0) Interactive Before / After scenario switcher (Office Day 1 · Weekend Day 10 · Dinner Day 24)
+  const exampleTabs = Array.from(document.querySelectorAll('[data-example-tab]'));
+  const examplePanels = Array.from(document.querySelectorAll('[data-example-panel]'));
+  if (exampleTabs.length > 0) {
+    exampleTabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('data-example-tab');
+        exampleTabs.forEach((t) => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
+        examplePanels.forEach((panel) => {
+          panel.hidden = panel.getAttribute('data-example-panel') !== targetId;
+        });
+      });
+    });
+  }
+
+  // 0b) Interactive "Apply Sprezzo's tip" highlight toggle inside each Before / After panel
+  examplePanels.forEach((panel) => {
+    const toggleBtn = panel.querySelector('[data-ba-toggle]');
+    const beforeShot = panel.querySelector('[data-ba-pick="before"]');
+    const afterShot = panel.querySelector('[data-ba-pick="after"]');
+    if (!toggleBtn) return;
+
+    const labelApply = toggleBtn.getAttribute('data-label-apply') || "Apply Sprezzo's tip";
+    const labelReset = toggleBtn.getAttribute('data-label-reset') || 'Compare with original';
+
+    const setApplied = (applied) => {
+      panel.setAttribute('data-ba-state', applied ? 'after' : 'compare');
+      toggleBtn.setAttribute('aria-pressed', applied ? 'true' : 'false');
+      toggleBtn.textContent = applied ? labelReset : labelApply;
+    };
+
+    toggleBtn.addEventListener('click', () => {
+      setApplied(panel.getAttribute('data-ba-state') !== 'after');
+    });
+    if (afterShot) afterShot.addEventListener('click', () => setApplied(true));
+    if (beforeShot) beforeShot.addEventListener('click', () => setApplied(false));
+  });
+
+  // 0c) Interactive 1-tap closet confirmation chips inside the Before / After panels
   const closetChips = Array.from(document.querySelectorAll('[data-closet-chip]'));
   closetChips.forEach((chip) => {
     chip.addEventListener('click', () => {
@@ -10,7 +48,7 @@
     });
   });
 
-  // 1) Interactive demo chapter tabs — jump <video> playback to timestamp + sync active beat
+  // 1) Interactive demo chapter tabs — seek cleanly inside non-overlapping WebVTT window
   const chapterTabs = Array.from(document.querySelectorAll('[data-scene-tab]'));
   const chapterPanels = Array.from(document.querySelectorAll('[data-scene-panel]'));
   const videoEl = document.querySelector('[data-video-slot] video');
@@ -34,7 +72,8 @@
         const seekSec = seekAttr !== null ? Number(seekAttr) : NaN;
         if (videoEl && Number.isFinite(seekSec)) {
           try {
-            videoEl.currentTime = seekSec;
+            // Land 0.25s inside the target scene so two adjacent WebVTT cues never overlap on seek
+            videoEl.currentTime = seekSec + 0.25;
             if (videoEl.paused) {
               const playPromise = videoEl.play();
               if (playPromise && typeof playPromise.catch === 'function') {
@@ -160,7 +199,7 @@
         statusEl.textContent =
           data.status === 'already_joined'
             ? form.getAttribute('data-msg-duplicate') || 'Already on the waitlist.'
-            : form.getAttribute('data-msg-success') || 'You are on the private preview waitlist.';
+            : form.getAttribute('data-msg-success') || 'You are on the early-access list.';
         statusEl.className = 'form-status ok';
         if (emailInput) emailInput.value = '';
         if (noteInput) noteInput.value = '';
