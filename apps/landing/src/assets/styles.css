@@ -486,6 +486,33 @@ h2 {
   text-decoration-color: var(--accent);
 }
 
+.script-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.caption-toggle {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.caption-toggle:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.caption-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
 .scene-tabs {
   display: flex;
   flex-wrap: wrap;

@@ -15,6 +15,57 @@
     });
   }
 
+  // 1b) Captions ON/OFF toggle button synced with native <video> textTracks
+  const captionBtn = document.querySelector('[data-caption-toggle]');
+  const videoEl = document.querySelector('[data-video-slot] video');
+  if (captionBtn && videoEl) {
+    const labelOn = captionBtn.getAttribute('data-label-on') || 'Captions: ON';
+    const labelOff = captionBtn.getAttribute('data-label-off') || 'Captions: OFF';
+    const trackEls = Array.from(videoEl.querySelectorAll('track'));
+    let userChoice = null;
+
+    const updateBtn = (showing) => {
+      captionBtn.setAttribute('aria-pressed', showing ? 'true' : 'false');
+      captionBtn.textContent = showing ? labelOn : labelOff;
+    };
+
+    const syncCaptionBtn = () => {
+      const tracks = videoEl.textTracks;
+      let showing = false;
+      for (let i = 0; i < tracks.length; i += 1) {
+        if (tracks[i].mode === 'showing') showing = true;
+      }
+      updateBtn(showing);
+    };
+
+    const setCaptions = (enable) => {
+      userChoice = enable;
+      trackEls.forEach((el) => {
+        if (enable) el.setAttribute('default', '');
+        else el.removeAttribute('default');
+      });
+      const tracks = videoEl.textTracks;
+      for (let i = 0; i < tracks.length; i += 1) {
+        tracks[i].mode = enable ? 'showing' : 'hidden';
+      }
+      updateBtn(enable);
+    };
+
+    captionBtn.addEventListener('click', () => {
+      const currentlyOn = captionBtn.getAttribute('aria-pressed') === 'true';
+      setCaptions(!currentlyOn);
+    });
+
+    videoEl.addEventListener('loadedmetadata', () => {
+      if (userChoice !== null) setCaptions(userChoice);
+      else syncCaptionBtn();
+    });
+    if (videoEl.textTracks && typeof videoEl.textTracks.addEventListener === 'function') {
+      videoEl.textTracks.addEventListener('change', syncCaptionBtn);
+    }
+    if (videoEl.readyState >= 1) syncCaptionBtn();
+  }
+
   // 2) Waitlist form progressive-enhancement submission to isolated /api/waitlist
   const form = document.querySelector('[data-waitlist-form]');
   if (!form) return;
