@@ -3,9 +3,9 @@ title: Sprezzo
 kind: code
 status: active
 sensitivity: public
-updated: 2026-12-16
+updated: 2026-12-22
 repo: https://github.com/lozhechkin/sprezzo
-next: Первый живой деплой на Cloudflare Workers и валидация F&F-когорты + Autonomous Discovery Cycle #2
+next: Приоритизировать первичный 6-шаговый сценарий оценки и улучшения конкретного образа (docs/PO-POSITIONING-2026-12-22.md) в бэклоге и Discovery-исследованиях F&F-когорты
 tags: [ai, look, product, multi-tenant, finops, open-source]
 links: []
 ---
@@ -20,6 +20,7 @@ Open-source (MIT) отчуждаемый масштабируемый multi-tena
 - **2026-12-16 · Autonomous Discovery Cycle #1:** на основе анализа рыночных фрикций (Whering, Indyx, Acloset, Fits, Alta) сформирован `packages/discovery` (Opportunity Solution Tree `H-01..H-06` + zero-cost eval harness) и доставлены первые Tier 0 (`$0`) фичи: `/outfit`, `/capsule` и `H-02` Privacy Proof Receipt.
 
 ## Действующие решения
+- **2026-12-22 · Уточнение продуктового позиционирования (`docs/PO-POSITIONING-2026-12-22.md`):** главная ценность Sprezzo — **помогать человеку лучше одеваться**; упрощение ежедневного выбора одежды является вторичной ценностью. Первичный сценарий для бэклога и пользовательских исследований: 6-шаговый цикл «показ образа → анализ с учётом ситуации и предпочтений → что работает удачно → точки улучшения → практичные правки → оценка результата после изменений». Основная проверяемая гипотеза — способен ли пользователь благодаря рекомендации Sprezzo реально улучшить конкретный образ; идеальный формат ответа стилиста исследуется итеративно.
 - **Конституция v1.0:** 5 принципов (Unit-Cost Discipline `≤ $0.05/session`, Гиперперсонализация, Чистый UX + Progressive Disclosure, Evolutionary Design, Непрерывный автономный Discovery); Guardrails — Onboarding `>50%`, `D7 >= 20%`, авто-откат при падении `D3 > 10%`.
 - **Лицензия:** публичный Open Source под MIT License (конкурентное преимущество — история шкафа, калибровка и hosted-удобство, а не скрытый исходный код).
 
