@@ -864,6 +864,69 @@ export class TenantScopedRepo {
     return { allowed: true, currentCount: currentCount + 1, limit };
   }
 
+  /**
+   * Arms Step 6 ("Verify after-state") for a specific look owned by this tenant.
+   * Stored in existing tenant-scoped rate_limits with a 60-minute TTL (zero DB migration, wiped on /delete_me).
+   */
+  async setPendingFollowUpLook(
+    tenantId: string,
+    lookId: string,
+    nowIso = new Date().toISOString(),
+    ttlMinutes = 60
+  ): Promise<{ lookId: string; expiresAtIso: string } | null> {
+    const owned = await this.getLook(tenantId, lookId);
+    if (!owned) return null;
+    const expiresAtIso = new Date(Date.parse(nowIso) + Math.max(1, ttlMinutes) * 60_000).toISOString();
+    await this.db
+      .prepare("DELETE FROM rate_limits WHERE tenant_id = ? AND bucket_key LIKE 'followup:%'")
+      .bind(tenantId)
+      .run();
+    await this.db
+      .prepare(
+        `INSERT INTO rate_limits (tenant_id, bucket_key, count, expires_at)
+         VALUES (?, ?, 1, ?)
+         ON CONFLICT(tenant_id, bucket_key) DO UPDATE SET
+           count = 1,
+           expires_at = excluded.expires_at`
+      )
+      .bind(tenantId, `followup:${lookId}`, expiresAtIso)
+      .run();
+    return { lookId, expiresAtIso };
+  }
+
+  /**
+   * Consumes and returns the tenant's active Step 6 before-look if still within its TTL window.
+   */
+  async consumePendingFollowUpLook(
+    tenantId: string,
+    nowIso = new Date().toISOString()
+  ): Promise<LookRecord | null> {
+    const row = await this.db
+      .prepare(
+        "SELECT bucket_key, expires_at FROM rate_limits WHERE tenant_id = ? AND bucket_key LIKE 'followup:%' ORDER BY expires_at DESC LIMIT 1"
+      )
+      .bind(tenantId)
+      .first<Record<string, unknown>>();
+    if (!row) return null;
+
+    await this.db
+      .prepare("DELETE FROM rate_limits WHERE tenant_id = ? AND bucket_key LIKE 'followup:%'")
+      .bind(tenantId)
+      .run();
+
+    const expiresMs = Date.parse(String(row.expires_at ?? ''));
+    const nowMs = Date.parse(nowIso);
+    if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
+      return null;
+    }
+
+    const bucketKey = String(row.bucket_key ?? '');
+    if (!bucketKey.startsWith('followup:')) return null;
+    const lookId = bucketKey.slice('followup:'.length);
+    if (!lookId) return null;
+    return this.getLook(tenantId, lookId);
+  }
+
   async saveLookWithPhotoAndItems(params: {
     tenantId: string;
     occasion: string;
@@ -1239,6 +1302,11 @@ export class TenantScopedRepo {
     overlayAdoptionPct: number;
     firstItemConfirmPct: number;
     feedbackSubmittedCount: number;
+    afterCheckStartedCount: number;
+    afterCheckCompletedCount: number;
+    afterCheckImprovedCount: number;
+    afterCheckFollowThroughPct: number;
+    afterCheckImprovedRatePct: number;
   }> {
     const rowsRes = await this.db
       .prepare('SELECT tenant_hash, event_name, created_at FROM product_events ORDER BY created_at ASC')
@@ -1264,12 +1332,17 @@ export class TenantScopedRepo {
       'item_merged',
       'style_overlay_updated',
       'feedback_submitted',
+      'after_check_completed',
+      'after_check_improved',
     ]);
 
     let probeUsefulCount = 0;
     let hallucinationFlagCount = 0;
     let totalLooksCompleted = 0;
     let feedbackSubmittedCount = 0;
+    let afterCheckStartedCount = 0;
+    let afterCheckCompletedCount = 0;
+    let afterCheckImprovedCount = 0;
 
     for (const ev of events) {
       if (ev.eventName === 'onboarding_started') {
@@ -1288,6 +1361,12 @@ export class TenantScopedRepo {
         hallucinationFlagCount += 1;
       } else if (ev.eventName === 'feedback_submitted') {
         feedbackSubmittedCount += 1;
+      } else if (ev.eventName === 'after_check_started') {
+        afterCheckStartedCount += 1;
+      } else if (ev.eventName === 'after_check_completed') {
+        afterCheckCompletedCount += 1;
+      } else if (ev.eventName === 'after_check_improved') {
+        afterCheckImprovedCount += 1;
       }
     }
 
@@ -1333,6 +1412,11 @@ export class TenantScopedRepo {
       overlayAdoptionPct: pct(overlayUsers.size, startedUsers),
       firstItemConfirmPct: pct(confirmUsers.size, usersWithFirstFeedback),
       feedbackSubmittedCount,
+      afterCheckStartedCount,
+      afterCheckCompletedCount,
+      afterCheckImprovedCount,
+      afterCheckFollowThroughPct: pct(afterCheckCompletedCount, afterCheckStartedCount),
+      afterCheckImprovedRatePct: pct(afterCheckImprovedCount, afterCheckCompletedCount),
     };
   }
 

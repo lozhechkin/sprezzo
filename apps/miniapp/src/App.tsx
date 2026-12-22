@@ -425,26 +425,36 @@ export function App() {
               <p>{t.looksEmptyBody}</p>
             </div>
           ) : (
-            looks.map((look) => (
-              <article key={look.lookId} className="card">
-                <div className="card-head">
-                  <span className="meta">
-                    {look.createdAt.slice(0, 10)} {look.occasion ? `· ${look.occasion}` : ''}
-                  </span>
-                  <span className="score">{look.status === 'complete' ? `${look.score}/10` : look.status}</span>
-                </div>
-                {look.photoUrls[0] && <img className="look-img" src={look.photoUrls[0]} alt={t.lookAlt} loading="lazy" />}
-                <p className="comparison">{look.review.comparison}</p>
-                <dl className="verdict">
-                  <dt>{t.whatWorks}</dt>
-                  <dd>{look.review.whatWorks}</dd>
-                  <dt>{t.constraint(look.review.mainConstraint.kind)}</dt>
-                  <dd>{look.review.mainConstraint.text}</dd>
-                  <dt>{t.probe}</dt>
-                  <dd>{look.review.actionableProbe}</dd>
-                </dl>
-              </article>
-            ))
+            (() => {
+              const lookById = new Map(looks.map((item) => [item.lookId, item]));
+              return looks.map((look) => {
+                const beforeId = look.anchorLookIds?.[0];
+                const beforeLook = beforeId ? lookById.get(beforeId) : undefined;
+                return (
+                  <article key={look.lookId} className="card">
+                    <div className="card-head">
+                      <span className="meta">
+                        {look.createdAt.slice(0, 10)} {look.occasion ? `· ${look.occasion}` : ''}
+                      </span>
+                      <span className="score">{look.status === 'complete' ? `${look.score}/10` : look.status}</span>
+                    </div>
+                    {beforeLook && (
+                      <p className="code">{t.afterCheckBadge(beforeLook.score, look.score)}</p>
+                    )}
+                    {look.photoUrls[0] && <img className="look-img" src={look.photoUrls[0]} alt={t.lookAlt} loading="lazy" />}
+                    <p className="comparison">{look.review.comparison}</p>
+                    <dl className="verdict">
+                      <dt>{t.whatWorks}</dt>
+                      <dd>{look.review.whatWorks}</dd>
+                      <dt>{t.constraint(look.review.mainConstraint.kind)}</dt>
+                      <dd>{look.review.mainConstraint.text}</dd>
+                      <dt>{t.probe}</dt>
+                      <dd>{look.review.actionableProbe}</dd>
+                    </dl>
+                  </article>
+                );
+              });
+            })()
           )}
         </section>
       )}

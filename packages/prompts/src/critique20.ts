@@ -48,6 +48,7 @@ export function buildCritiqueUserContext(params: {
   wardrobe: WardrobeItem[];
   recentLooks: LookRecord[];
   locale?: Locale;
+  beforeLook?: LookRecord | null;
 }): string {
   const lang = detectCritiqueLanguage(params.occasion, params.locale);
   const langDirective =
@@ -75,9 +76,25 @@ export function buildCritiqueUserContext(params: {
 
   const notSpecified = lang === 'en' ? 'not specified' : lang === 'de' ? 'nicht angegeben' : 'не указан';
 
+  const beforeBlock = params.beforeLook
+    ? [
+        '',
+        'BEFORE -> AFTER VERIFICATION MODE (STEP 6):',
+        `The user just tried adjusting an earlier outfit (${params.beforeLook.lookId}) and sent this updated photo to check whether it improved.`,
+        `- Previous lookId: ${params.beforeLook.lookId}`,
+        `- Previous occasion: ${params.beforeLook.occasion || notSpecified}`,
+        `- Previous result: ${params.beforeLook.score !== null ? `${params.beforeLook.score}/10` : params.beforeLook.status}`,
+        `- Previous whatWorks: ${params.beforeLook.review.whatWorks}`,
+        `- Previous mainConstraint [${params.beforeLook.review.mainConstraint.kind}]: ${params.beforeLook.review.mainConstraint.text}`,
+        `- Previous suggested adjustment (actionableProbe): ${params.beforeLook.review.actionableProbe}`,
+        `REQUIRED: In "comparison", explicitly compare this updated outfit against ${params.beforeLook.lookId} (did the change resolve the prior constraint and improve the outfit?). Include "${params.beforeLook.lookId}" in "anchorLookIds". Evaluate ONLY garments visibly worn in the new photo.`,
+      ]
+    : [];
+
   return [
     langDirective,
     `CURRENTLY WORN OUTFIT IN PHOTO (evaluate ONLY what is visibly worn here) — Occasion / user note: ${params.occasion || notSpecified}`,
+    ...beforeBlock,
     '',
     'AVAILABLE CLOSET ITEMS FOR SWAPS ONLY (DO NOT assume these are worn in the photo; use only for actionableProbe swaps):',
     wardrobeLines,
@@ -142,6 +159,7 @@ const TELEGRAM_LABELS: Record<
     probe: string;
     matched: string;
     added: string;
+    afterCheckHeader: (beforeScore: number | null, afterScore: number | null) => string;
   }
 > = {
   ru: {
@@ -152,6 +170,14 @@ const TELEGRAM_LABELS: Record<
     probe: 'Проба',
     matched: 'Узнано из твоего шкафа:',
     added: 'Добавлено в гардероб с фото (подтверди в 1 тап кнопками ниже):',
+    afterCheckHeader: (before, after) => {
+      if (before !== null && after !== null) {
+        const diff = after - before;
+        const sign = diff > 0 ? `+${diff}` : `${diff}`;
+        return `🔄 До → После: ${before}/10 → ${after}/10 (${sign})`;
+      }
+      return '🔄 Проверка после правки';
+    },
   },
   en: {
     score: 'Score',
@@ -161,6 +187,14 @@ const TELEGRAM_LABELS: Record<
     probe: 'Try next',
     matched: 'Matched from your closet:',
     added: 'Added to your closet from this photo (confirm in 1 tap below):',
+    afterCheckHeader: (before, after) => {
+      if (before !== null && after !== null) {
+        const diff = after - before;
+        const sign = diff > 0 ? `+${diff}` : `${diff}`;
+        return `🔄 Before → After: ${before}/10 → ${after}/10 (${sign})`;
+      }
+      return '🔄 After-change verification';
+    },
   },
   de: {
     score: 'Bewertung',
@@ -170,13 +204,22 @@ const TELEGRAM_LABELS: Record<
     probe: 'Nächster Versuch',
     matched: 'Aus deinem Kleiderschrank erkannt:',
     added: 'Neu zur Garderobe hinzugefügt (mit 1 Tipp unten bestätigen):',
+    afterCheckHeader: (before, after) => {
+      if (before !== null && after !== null) {
+        const diff = after - before;
+        const sign = diff > 0 ? `+${diff}` : `${diff}`;
+        return `🔄 Vorher → Nachher: ${before}/10 → ${after}/10 (${sign})`;
+      }
+      return '🔄 Prüfung nach Anpassung';
+    },
   },
 };
 
 export function formatCritiqueForTelegram(
   verdict: CritiqueVerdict,
   itemsSummary: string[] | CritiqueItemsDisplay,
-  locale: Locale = 'ru'
+  locale: Locale = 'ru',
+  beforeLook?: LookRecord | null
 ): string {
   const lbl = TELEGRAM_LABELS[locale] ?? TELEGRAM_LABELS.ru;
   const headline =
@@ -185,6 +228,7 @@ export function formatCritiqueForTelegram(
       : `${lbl.status}: ${verdict.status} (${verdict.confidence}) — ${verdict.comparison}`;
 
   const lines = [
+    ...(beforeLook ? [lbl.afterCheckHeader(beforeLook.score, verdict.score)] : []),
     headline,
     `${lbl.whatWorks}: ${verdict.whatWorks}`,
     `${lbl.constraint} [${verdict.mainConstraint.kind}]: ${verdict.mainConstraint.text}`,
