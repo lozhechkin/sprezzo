@@ -5,7 +5,7 @@ status: active
 sensitivity: public
 updated: 2026-12-22
 repo: https://github.com/lozhechkin/sprezzo
-next: Приоритизировать первичный 6-шаговый сценарий оценки и улучшения конкретного образа (docs/PO-POSITIONING-2026-12-22.md) в бэклоге и Discovery-исследованиях F&F-когорты
+next: Собрать первые живые сигналы F&F-когорты (@SprezzoBot) и валидировать 6-шаговый сценарий оценки и улучшения конкретного образа (H-14 / H-15, docs/PO-POSITIONING-2026-12-22.md)
 tags: [ai, look, product, multi-tenant, finops, open-source]
 links: []
 ---
@@ -17,6 +17,7 @@ Open-source (MIT) отчуждаемый масштабируемый multi-tena
 ## Текущее состояние
 - **2026-12-16 · Открыт под MIT License:** добавлены `LICENSE` (MIT), `CONTRIBUTING.md`, `SECURITY.md` и 60-секундный bootstrap-скрипт `scripts/deploy-setup.sh` (без хардкода ID аккаунтов и секретов).
 - **2026-12-16 · Спринт 1 (`S1-01..S1-06`):** схема D1 с `TenantScopedRepo`, бинарная очистка EXIF/GPS и SHA-256 дедуп, 3-слойный промпт-движок («Критика 2.0» + `user_style_overlay`), провайдеронезависимый Product AI Gateway (OpenAI adapter + 4-ступенчатый Circuit Breaker + `real_cash_cost_usd` ledger), Cloudflare Worker + React/Vite Mini App («tailor's ledger»).
+- **2026-12-21..22 · Публичный запуск `@SprezzoBot` и `https://sprezzo.app`:** продакшн-бот переведён на официальный `@SprezzoBot` с автосинхронизацией webhook/menu в изолированном CI-деплое (`PR #29`); выкачен боевой лендинг EN/RU/DE (`PR #25–#33`) с интерактивными парами «До/После», 60s видео с озвучкой и `.vtt`, растровыми `1200×630` PNG OG-карточками, JSON-LD (`SoftwareApplication`, `VideoObject`, `FAQPage`), `robots.txt` и `sitemap.xml`. Проведён аудит Cloudflare (блокировок краулеров нет), владелец добавил `sprezzo.app` в Google Search Console и начал раздачу F&F-инвайтов.
 - **2026-12-16 · Autonomous Discovery Cycle #1:** на основе анализа рыночных фрикций (Whering, Indyx, Acloset, Fits, Alta) сформирован `packages/discovery` (Opportunity Solution Tree `H-01..H-06` + zero-cost eval harness) и доставлены первые Tier 0 (`$0`) фичи: `/outfit`, `/capsule` и `H-02` Privacy Proof Receipt.
 
 ## Действующие решения
@@ -25,9 +26,9 @@ Open-source (MIT) отчуждаемый масштабируемый multi-tena
 - **Лицензия:** публичный Open Source под MIT License (конкурентное преимущество — история шкафа, калибровка и hosted-удобство, а не скрытый исходный код).
 
 ## Следующие шаги
-1. Запустить `./scripts/deploy-setup.sh` с токеном `@BotFather` и project-scoped `OPENAI_API_KEY`.
-2. Провести dogfooding (10–20 образов) с замером реального `real_cash_cost_usd/session` и калибровкой промпта.
-3. Запустить F&F-когорту и цикл Autonomous Discovery #2 по живым событиям `product_events`.
+1. Провести dogfooding и собрать первые живые события `product_events` от F&F-когорты (`@SprezzoBot`, инвайты уже начали раздаваться) с замером `real_cash_cost_usd/session` и калибровкой промпта.
+2. Запустить Autonomous Discovery Cycle #2 по гипотезам `H-14` (6-шаговый цикл оценки и улучшения конкретного образа) и `H-15` (итеративный тест формата ответа стилиста).
+3. Спроектировать бесшовный UX шага 6 («проверка обновлённого образа в том же треде») для Telegram Bot + Mini App.
 
 ## Карта файлов
 - `migrations/0001_init.sql` — мультитенантная схема D1.
