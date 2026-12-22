@@ -7,6 +7,14 @@ export interface BotMessages {
   confirmItemBtn: (code: string, title: string) => string;
   usefulBtn: string;
   wrongFactBtn: string;
+  afterCheckBtn: string;
+  afterCheckArmedAck: string;
+  afterCheckPrompt: string;
+  afterCheckLookMissingAck: string;
+  improvedBtn: string;
+  sameBtn: string;
+  improvedAck: string;
+  sameAck: string;
   acceptLegalBtn: string;
   legalOverviewBtn: string;
   createInviteBtn: string;
@@ -74,6 +82,15 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     confirmItemBtn: (code, title) => `✓ Подтвердить: ${code} ${title.slice(0, 28)}`,
     usefulBtn: '👍 Полезно',
     wrongFactBtn: '⚠️ Ошибка факта',
+    afterCheckBtn: '🔄 Проверить после правки',
+    afterCheckArmedAck: 'Жду обновлённое фото образа (60 мин)',
+    afterCheckPrompt:
+      '🔄 Режим «До → После» включён на 60 минут. Пришли обновлённое фото этого образа после правки — сравню напрямую с предыдущим вариантом.',
+    afterCheckLookMissingAck: 'Исходный образ не найден',
+    improvedBtn: '✨ Стало лучше',
+    sameBtn: '➖ Без изменений',
+    improvedAck: 'Отлично! Зафиксировал, что правка улучшила образ.',
+    sameAck: 'Принял! Зафиксировал — учту, чтобы делать рекомендации точнее.',
     acceptLegalBtn: '✅ Принять EULA и Политику',
     legalOverviewBtn: '📜 EULA / Конфиденциальность',
     createInviteBtn: '🎟 Создать приглашение',
@@ -228,6 +245,15 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     confirmItemBtn: (code, title) => `✓ Confirm: ${code} ${title.slice(0, 28)}`,
     usefulBtn: '👍 Useful',
     wrongFactBtn: '⚠️ Fact error',
+    afterCheckBtn: '🔄 Check updated outfit',
+    afterCheckArmedAck: 'Ready for your updated photo (60 min)',
+    afterCheckPrompt:
+      '🔄 Before → After mode is active for 60 minutes. Send a photo of your adjusted outfit and I’ll compare it directly against the previous version.',
+    afterCheckLookMissingAck: 'Original look not found',
+    improvedBtn: '✨ Looks better',
+    sameBtn: '➖ No better',
+    improvedAck: 'Great! Logged that the adjustment improved your outfit.',
+    sameAck: 'Got it! Logged — we’ll use this to improve styling advice.',
     acceptLegalBtn: '✅ Accept EULA & Privacy',
     legalOverviewBtn: '📜 EULA / Privacy Policy',
     createInviteBtn: '🎟 Create invite code',
@@ -382,6 +408,15 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     confirmItemBtn: (code, title) => `✓ Bestätigen: ${code} ${title.slice(0, 28)}`,
     usefulBtn: '👍 Hilfreich',
     wrongFactBtn: '⚠️ Faktenfehler',
+    afterCheckBtn: '🔄 Geändertes Outfit prüfen',
+    afterCheckArmedAck: 'Bereit für dein neues Foto (60 Min.)',
+    afterCheckPrompt:
+      '🔄 Vorher → Nachher-Modus ist 60 Minuten aktiv. Sende das Foto nach deiner Anpassung — ich vergleiche es direkt mit dem vorherigen Look.',
+    afterCheckLookMissingAck: 'Ursprünglicher Look nicht gefunden',
+    improvedBtn: '✨ Sieht besser aus',
+    sameBtn: '➖ Nicht besser',
+    improvedAck: 'Super! Vermerkt, dass die Anpassung dein Outfit verbessert hat.',
+    sameAck: 'Verstanden! Vermerkt — hilft uns, die Empfehlungen zu schärfen.',
     acceptLegalBtn: '✅ EULA & Datenschutz akzeptieren',
     legalOverviewBtn: '📜 EULA / Datenschutz',
     createInviteBtn: '🎟 Einladung erstellen',

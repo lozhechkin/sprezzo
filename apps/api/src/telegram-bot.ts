@@ -279,6 +279,50 @@ export async function handleTelegramUpdate(params: {
       return { ok: true, action: 'feedback_hallucination_flag' };
     }
 
+    if (data.startsWith('followup:')) {
+      const lookId = data.slice('followup:'.length);
+      const armed = await repo.setPendingFollowUpLook(tenant.tenantId, lookId, nowIso, 60);
+      if (!armed) {
+        await tg.answerCallbackQuery(update.callback_query.id, m.afterCheckLookMissingAck);
+        return { ok: true, action: 'after_check_look_not_found' };
+      }
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'after_check_started',
+        featureFlags: { beforeLookId: lookId, locale: tenant.locale },
+        nowIso,
+      });
+      await tg.answerCallbackQuery(update.callback_query.id, m.afterCheckArmedAck);
+      if (cbChatId) {
+        await tg.sendMessage(cbChatId, m.afterCheckPrompt);
+      }
+      return { ok: true, action: 'after_check_armed' };
+    }
+
+    if (data.startsWith('fb:improved:')) {
+      const lookId = data.slice('fb:improved:'.length);
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'after_check_improved',
+        featureFlags: { lookId },
+        nowIso,
+      });
+      await tg.answerCallbackQuery(update.callback_query.id, m.improvedAck);
+      return { ok: true, action: 'feedback_after_check_improved' };
+    }
+
+    if (data.startsWith('fb:same:')) {
+      const lookId = data.slice('fb:same:'.length);
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'after_check_not_improved',
+        featureFlags: { lookId },
+        nowIso,
+      });
+      await tg.answerCallbackQuery(update.callback_query.id, m.sameAck);
+      return { ok: true, action: 'feedback_after_check_same' };
+    }
+
     await tg.answerCallbackQuery(update.callback_query.id, m.okAck);
     return { ok: true, action: 'callback_noop' };
   }
@@ -795,11 +839,13 @@ export async function handleTelegramUpdate(params: {
     const r2Key = `tenants/${tenant.tenantId}/photos/${sha.slice(0, 24)}.jpg`;
     await media.put(r2Key, cleanBytes, { httpMetadata: { contentType: 'image/jpeg' } });
 
-    const [wardrobe, recentLooks, overlay] = await Promise.all([
+    const [wardrobe, recentLooks, overlay, beforeLook] = await Promise.all([
       repo.listWardrobe(tenant.tenantId),
       repo.listLooks(tenant.tenantId, 5),
       repo.getStyleOverlay(tenant.tenantId),
+      repo.consumePendingFollowUpLook(tenant.tenantId, nowIso),
     ]);
+    const effectiveOccasion = (msg.caption ?? '').trim() || beforeLook?.occasion || '';
 
     const sessionId = `ses_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
     try {
@@ -807,17 +853,18 @@ export async function handleTelegramUpdate(params: {
         tenantHash: tgHash,
         sessionId,
         imageBase64Jpeg: bytesToBase64(cleanBytes),
-        occasion: (msg.caption ?? '').trim(),
+        occasion: effectiveOccasion,
         wardrobe,
         recentLooks,
         overlay: overlay?.compiledRules ?? null,
         locale: tenant.locale,
+        beforeLook,
         nowIso,
       });
 
       const saved = await repo.saveLookWithPhotoAndItems({
         tenantId: tenant.tenantId,
-        occasion: (msg.caption ?? '').trim(),
+        occasion: effectiveOccasion,
         verdict: analysis.verdict,
         promptVersion: analysis.promptVersion,
         overlayVersion: overlay?.version ?? 0,
@@ -830,9 +877,30 @@ export async function handleTelegramUpdate(params: {
         tenantHash: tgHash,
         eventName: 'first_feedback_or_look_completed',
         promptVersion: analysis.promptVersion,
-        featureFlags: { locale: tenant.locale },
+        featureFlags: { locale: tenant.locale, ...(beforeLook ? { afterCheckOf: beforeLook.lookId } : {}) },
         nowIso,
       });
+
+      if (beforeLook) {
+        const scoreDelta =
+          beforeLook.score !== null && analysis.verdict.score !== null
+            ? analysis.verdict.score - beforeLook.score
+            : null;
+        await repo.recordProductEvent({
+          tenantHash: tgHash,
+          eventName: 'after_check_completed',
+          promptVersion: analysis.promptVersion,
+          featureFlags: {
+            beforeLookId: beforeLook.lookId,
+            afterLookId: saved.look.lookId,
+            beforeScore: beforeLook.score,
+            afterScore: analysis.verdict.score,
+            scoreDelta,
+            locale: tenant.locale,
+          },
+          nowIso,
+        });
+      }
 
       const unconfirmed = saved.items.filter((i) => !i.confirmedByUser);
       const inlineKeyboard: Array<Array<{ text: string; callback_data?: string; web_app?: { url: string } }>> = unconfirmed
@@ -840,6 +908,13 @@ export async function handleTelegramUpdate(params: {
         .map((item) => [
           { text: m.confirmItemBtn(item.code, item.title), callback_data: `confirm:${item.itemId}` },
         ]);
+      if (beforeLook) {
+        inlineKeyboard.push([
+          { text: m.improvedBtn, callback_data: `fb:improved:${saved.look.lookId}` },
+          { text: m.sameBtn, callback_data: `fb:same:${saved.look.lookId}` },
+        ]);
+      }
+      inlineKeyboard.push([{ text: m.afterCheckBtn, callback_data: `followup:${saved.look.lookId}` }]);
       inlineKeyboard.push([
         { text: m.usefulBtn, callback_data: `fb:useful:${saved.look.lookId}` },
         { text: m.wrongFactBtn, callback_data: `fb:wrong:${saved.look.lookId}` },
@@ -856,9 +931,10 @@ export async function handleTelegramUpdate(params: {
         .filter((i) => i.confirmedByUser || i.wearCount > 1)
         .map((i) => `${i.code}: ${i.title}`);
       const replyText =
-        formatCritiqueForTelegram(analysis.verdict, { newlyAdded, matchedExisting }, tenant.locale) + privacyReceipt;
+        formatCritiqueForTelegram(analysis.verdict, { newlyAdded, matchedExisting }, tenant.locale, beforeLook) +
+        privacyReceipt;
       await tg.sendMessage(chatId, replyText, inlineKeyboard.length > 0 ? { inline_keyboard: inlineKeyboard } : undefined);
-      return { ok: true, action: 'look_analyzed' };
+      return { ok: true, action: beforeLook ? 'look_after_check_analyzed' : 'look_analyzed' };
     } catch (err) {
       if (err instanceof BudgetKillSwitchError) {
         await tg.sendMessage(chatId, m.budgetKillSwitch);

@@ -157,6 +157,7 @@ export class ProductAIGateway {
     recentLooks: LookRecord[];
     overlay: StyleOverlayRules | null;
     locale?: Locale;
+    beforeLook?: LookRecord | null;
     nowIso?: string;
   }): Promise<SelfieAnalysisResult> {
     const nowIso = params.nowIso ?? new Date().toISOString();
@@ -227,6 +228,7 @@ export class ProductAIGateway {
         wardrobe: params.wardrobe,
         recentLooks: params.recentLooks,
         locale: params.locale,
+        beforeLook: params.beforeLook,
       }),
       imageBase64Jpeg: params.imageBase64Jpeg,
       maxOutputTokens: 700,
@@ -257,6 +259,10 @@ export class ProductAIGateway {
     });
 
     const verdict = validateCritiqueVerdict(safeJsonParse(critiqueRes.text));
+    if (params.beforeLook) {
+      const rest = verdict.anchorLookIds.filter((id) => id !== params.beforeLook!.lookId);
+      verdict.anchorLookIds = [params.beforeLook.lookId, ...rest];
+    }
     const unitCostExceeded = sessionRealCostUsd > this.budgetPolicy.maxSessionRealCostUsd;
 
     return {

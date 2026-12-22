@@ -37,6 +37,7 @@ export interface MiniAppStrings {
   whatWorks: string;
   constraint: (kind: string) => string;
   probe: string;
+  afterCheckBadge: (beforeScore: number | null, afterScore: number | null) => string;
   digestBadge: string;
   digestLooks: (n: number, avg: number | null) => string;
   underwornLabel: string;
@@ -112,6 +113,8 @@ export const MINIAPP_STRINGS: Record<Locale, MiniAppStrings> = {
     whatWorks: 'Что работает',
     constraint: (kind) => `Ограничение (${kind})`,
     probe: 'Проба',
+    afterCheckBadge: (before, after) =>
+      before !== null && after !== null ? `До → После · ${before}/10 → ${after}/10` : 'Проверка после правки',
     digestBadge: 'Дайджест · 7 дней · $0',
     digestLooks: (n, avg) => `Образов: ${n}${avg !== null ? ` · ср. ${avg}/10` : ''}`,
     underwornLabel: 'Залежались в шкафу:',
@@ -186,6 +189,8 @@ export const MINIAPP_STRINGS: Record<Locale, MiniAppStrings> = {
     whatWorks: 'What works',
     constraint: (kind) => `Constraint (${kind})`,
     probe: 'Try next',
+    afterCheckBadge: (before, after) =>
+      before !== null && after !== null ? `Before → After · ${before}/10 → ${after}/10` : 'After-change check',
     digestBadge: 'Digest · 7 days · $0',
     digestLooks: (n, avg) => `Looks: ${n}${avg !== null ? ` · avg ${avg}/10` : ''}`,
     underwornLabel: 'Underworn gems:',
@@ -260,6 +265,8 @@ export const MINIAPP_STRINGS: Record<Locale, MiniAppStrings> = {
     whatWorks: 'Was funktioniert',
     constraint: (kind) => `Einschränkung (${kind})`,
     probe: 'Nächster Versuch',
+    afterCheckBadge: (before, after) =>
+      before !== null && after !== null ? `Vorher → Nachher · ${before}/10 → ${after}/10` : 'Prüfung nach Anpassung',
     digestBadge: 'Digest · 7 Tage · $0',
     digestLooks: (n, avg) => `Looks: ${n}${avg !== null ? ` · Ø ${avg}/10` : ''}`,
     underwornLabel: 'Selten getragen:',

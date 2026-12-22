@@ -6,6 +6,7 @@ export interface MiniAppLook {
   occasion: string;
   status: 'complete' | 'insufficient-evidence' | 'mixed-variants';
   score: number | null;
+  anchorLookIds?: string[];
   photoUrls: string[];
   review: {
     confidence: string;

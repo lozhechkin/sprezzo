@@ -62,7 +62,10 @@ export class MockModelProvider implements ModelProvider {
     }
 
     const hasCustomOverlay = req.systemPrompt.includes('LAYER 2 — USER CONTEXTUAL STYLE OVERLAY');
-    const score = 8;
+    const isAfterCheck = req.userText.includes('BEFORE -> AFTER VERIFICATION MODE (STEP 6)');
+    const beforeLookMatch = req.userText.match(/- Previous lookId:\s*(look_[a-zA-Z0-9_-]+)/);
+    const beforeLookId = beforeLookMatch?.[1];
+    const score = isAfterCheck ? 9 : 8;
     return {
       provider: this.name,
       model: req.model,
@@ -70,16 +73,22 @@ export class MockModelProvider implements ModelProvider {
         status: 'complete',
         score,
         confidence: 'high',
-        comparison: hasCustomOverlay
-          ? 'Учтён персональный стилевой слой; чистый ориентир относительно базы.'
-          : 'Первая опорная точка в истории: сбалансированный силуэт.',
+        comparison: isAfterCheck
+          ? `После правки образ стал собраннее по сравнению с ${beforeLookId ?? 'предыдущим кадром'}: снято главное ограничение.`
+          : hasCustomOverlay
+            ? 'Учтён персональный стилевой слой; чистый ориентир относительно базы.'
+            : 'Первая опорная точка в истории: сбалансированный силуэт.',
         whatWorks: 'Чёткая вертикаль тёмно-синего верха и спокойного серого низа держит пропорции без визуального шума.',
         mainConstraint: {
           kind: 'taste',
-          text: 'Обувь и поясной акцент нейтральны — комплект спокойный, без выраженной фактурной подписи.',
+          text: isAfterCheck
+            ? 'Критичных ограничений после корректировки не осталось.'
+            : 'Обувь и поясной акцент нейтральны — комплект спокойный, без выраженной фактурной подписи.',
         },
-        actionableProbe: 'Попробовать фактурный трикотаж под пиджак при прохладной погоде, сохранив текущие брюки.',
-        anchorLookIds: [],
+        actionableProbe: isAfterCheck
+          ? 'Подтверждённого улучшения не требуется.'
+          : 'Попробовать фактурный трикотаж под пиджак при прохладной погоде, сохранив текущие брюки.',
+        anchorLookIds: beforeLookId ? [beforeLookId] : [],
       }),
       promptTokens: 2400,
       cachedTokens: 1600,

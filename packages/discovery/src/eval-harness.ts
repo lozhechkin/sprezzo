@@ -315,6 +315,24 @@ export function runAutonomousDiscoveryEval(): DiscoveryEvalReport {
     detail: `totalHypotheses=${DISCOVERY_OPPORTUNITY_TREE.length}, H14_H15_active=${hasH14H15}`,
   });
 
+  // 13. Step 6 (H-14): Before -> After verification prompt context preserves worn-vs-closet separation & anchor Look ID
+  const afterCheckCtx = buildCritiqueUserContext({
+    occasion: 'офис',
+    wardrobe: sampleWardrobe,
+    recentLooks: sampleLooks,
+    beforeLook: sampleLooks[0],
+  });
+  const step6CtxOk =
+    afterCheckCtx.includes('BEFORE -> AFTER VERIFICATION MODE (STEP 6)') &&
+    afterCheckCtx.includes(`Previous lookId: ${sampleLooks[0]!.lookId}`) &&
+    afterCheckCtx.includes(sampleLooks[0]!.review.actionableProbe) &&
+    afterCheckCtx.includes('Evaluate ONLY garments visibly worn in the new photo');
+  results.push({
+    id: 'EV-21-step6-before-after-prompt-context',
+    passed: step6CtxOk,
+    detail: `step6BeforeAfterContext=${step6CtxOk}`,
+  });
+
   const passed = results.filter((r) => r.passed).length;
   return {
     generatedAt: new Date().toISOString(),
