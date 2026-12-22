@@ -247,6 +247,8 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
     expect(robots).toContain('User-agent: Google-Extended');
     expect(robots).toContain('User-agent: *');
     expect(robots).toContain('Allow: /');
+    expect(robots).toContain('Allow: /ru/');
+    expect(robots).toContain('Allow: /de/');
     expect(robots).not.toMatch(/Disallow:/i);
     expect(robots).toContain('Sitemap: https://sprezzo.app/sitemap.xml');
 
@@ -270,6 +272,7 @@ describe('Promo Landing (sprezzo.app · EN / RU / DE), Strict CSP, Video Spec & 
 
       const vtt = readFileSync(resolve(distRoot, `assets/videos/sprezzo-promo-${loc}.vtt`), 'utf-8');
       expect(vtt.startsWith('WEBVTT')).toBe(true);
+      expect(vtt).not.toMatch(/private preview|закрытом превью|four honest lines|четыре честные строки|vier ehrliche Zeilen|waitlist/i);
       const cueMatches = [...vtt.matchAll(/(\d{2}):(\d{2}\.\d{3}) --> (\d{2}):(\d{2}\.\d{3})/g)];
       expect(cueMatches.length).toBe(6);
       let prevEnd = -1;

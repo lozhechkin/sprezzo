@@ -11,10 +11,10 @@
 
 *On-screen:* `Zero questionnaires. Zero flattery.`
 
-### S2 (`0:10–0:22`) — Critique 2.0
-> Send a full-length photo in Telegram. A few seconds later you get four honest lines: what holds the outfit together, the single weak point, and one concrete swap from clothes you already own.
+### S2 (`0:10–0:22`) — Honest Feedback
+> Send a mirror photo in Telegram. A few seconds later you get honest outfit feedback and one concrete change to make today—using clothes you already own.
 
-*On-screen:* `Critique 2.0 · 8 / 10`
+*On-screen:* `Honest feedback · 8 / 10`
 
 ### S3 (`0:22–0:34`) — Passive Closet
 > Every outfit quietly builds your real closet in the background. Confirm the pieces you wear in one tap—no manual tagging, no setup weekend, and no shopping links pushed at you.
@@ -31,7 +31,7 @@
 
 *On-screen:* `Zero EXIF · No Face ID · /delete_me`
 
-### S6 (`0:53–1:00`) — Private Preview CTA
-> Sprezzo is open in private preview by invitation. Leave your email on the waitlist at sprezzo.app.
+### S6 (`0:53–1:00`) — Early Access CTA
+> Sprezzo is open in free early access. Tap Get early access on sprezzo.app.
 
-*On-screen:* `sprezzo.app — Private Preview`
+*On-screen:* `sprezzo.app — Early Access`
