@@ -11,10 +11,10 @@
 
 *Einblendung:* `Keine Fragebögen. Keine Schmeichelei.`
 
-### S2 (`0:10–0:22`) — Kritik 2.0
-> Sende ein Ganzkörper-Foto in Telegram. Wenige Sekunden später erhältst du vier ehrliche Zeilen: was trägt, wo die Schwachstelle liegt und einen konkreten Tausch aus deinem eigenen Schrank.
+### S2 (`0:10–0:22`) — Ehrliches Feedback
+> Sende ein Spiegelfoto in Telegram. Wenige Sekunden später erhältst du ehrliches Outfit-Feedback und eine konkrete Änderung für heute — aus deinem eigenen Schrank.
 
-*Einblendung:* `Kritik 2.0 · 8 / 10`
+*Einblendung:* `Ehrliches Feedback · 8 / 10`
 
 ### S3 (`0:22–0:34`) — Passiver Kleiderschrank
 > Jedes Outfit füllt deinen echten Kleiderschrank ganz nebenbei im Hintergrund. Ein Tipp zum Bestätigen — ohne manuelles Sortieren und ohne Kauf-Links.
@@ -31,7 +31,7 @@
 
 *Einblendung:* `Kein EXIF · Kein Face ID · /delete_me`
 
-### S6 (`0:53–1:00`) — Private-Preview-Einladung
-> Sprezzo läuft im geschlossenen Private Preview auf Einladung. Trag deine E-Mail-Adresse auf der Warteliste unter sprezzo.app ein.
+### S6 (`0:53–1:00`) — Early-Access-Einladung
+> Sprezzo ist kostenlos im Early Access. Klicke auf „Einladung erhalten“ auf sprezzo.app.
 
-*Einblendung:* `sprezzo.app — Private Preview`
+*Einblendung:* `sprezzo.app — Early Access`

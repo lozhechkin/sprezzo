@@ -36,8 +36,8 @@
           "start": "00:10.000",
           "end": "00:22.000",
           "visual": "Telegram chat frame paired with an unboxed Critique 2.0 specimen and animated 8 / 10 score.",
-          "onScreenText": "Critique 2.0 · 8 / 10",
-          "voiceover": "Send a full-length photo in Telegram. A few seconds later you get four honest lines: what holds the outfit together, the single weak point, and one concrete swap from clothes you already own."
+          "onScreenText": "Honest feedback · 8 / 10",
+          "voiceover": "Send a mirror photo in Telegram. A few seconds later you get honest outfit feedback and one concrete change to make today—using clothes you already own."
         },
         {
           "id": "S3",
@@ -68,8 +68,8 @@
           "start": "00:53.000",
           "end": "01:00.000",
           "visual": "Warm linen closing plate with Sprezzo emblem, wordmark, and sprezzo.app.",
-          "onScreenText": "sprezzo.app — Private Preview",
-          "voiceover": "Sprezzo is open in private preview by invitation. Leave your email on the waitlist at sprezzo.app."
+          "onScreenText": "sprezzo.app — Early Access",
+          "voiceover": "Sprezzo is open in free early access. Tap Get early access on sprezzo.app."
         }
       ]
     },
@@ -94,8 +94,8 @@
           "start": "00:10.000",
           "end": "00:22.000",
           "visual": "Чат в Telegram рядом с редакционным разбором «Критика 2.0» и оценкой 8 / 10.",
-          "onScreenText": "Критика 2.0 · 8 / 10",
-          "voiceover": "Присылаешь снимок в Telegram — и через пару секунд получаешь четыре честные строки: что держит образ, где слабое место и одну конкретную замену из твоих же вещей."
+          "onScreenText": "Честный разбор · 8 / 10",
+          "voiceover": "Присылаешь снимок в Telegram — и через пару секунд получаешь честный разбор образа и одно конкретное изменение на сегодня из твоих же вещей."
         },
         {
           "id": "S3",
@@ -126,8 +126,8 @@
           "start": "00:53.000",
           "end": "01:00.000",
           "visual": "Финальная льняная карточка с монограммой Sprezzo и адресом sprezzo.app.",
-          "onScreenText": "sprezzo.app — Закрытое превью",
-          "voiceover": "Сейчас Sprezzo открыт в закрытом превью по приглашениям. Оставь почту в листе ожидания прямо на этой странице."
+          "onScreenText": "sprezzo.app — Ранний доступ",
+          "voiceover": "Сейчас Sprezzo открыт в раннем доступе. Нажми «Получить приглашение» на этой странице."
         }
       ]
     },
@@ -152,8 +152,8 @@
           "start": "00:10.000",
           "end": "00:22.000",
           "visual": "Telegram-Chat neben dem Beispiel-Feedback Kritik 2.0 mit animierter Wertung 8 / 10.",
-          "onScreenText": "Kritik 2.0 · 8 / 10",
-          "voiceover": "Sende ein Ganzkörper-Foto in Telegram. Wenige Sekunden später erhältst du vier ehrliche Zeilen: was trägt, wo die Schwachstelle liegt und einen konkreten Tausch aus deinem eigenen Schrank."
+          "onScreenText": "Ehrliches Feedback · 8 / 10",
+          "voiceover": "Sende ein Spiegelfoto in Telegram. Wenige Sekunden später erhältst du ehrliches Outfit-Feedback und eine konkrete Änderung für heute — aus deinem eigenen Schrank."
         },
         {
           "id": "S3",
@@ -184,8 +184,8 @@
           "start": "00:53.000",
           "end": "01:00.000",
           "visual": "Ruhige Endkarte auf warmem Leinen mit Sprezzo-Zeichen und sprezzo.app.",
-          "onScreenText": "sprezzo.app — Private Preview",
-          "voiceover": "Sprezzo läuft im geschlossenen Private Preview auf Einladung. Trag deine E-Mail-Adresse auf der Warteliste unter sprezzo.app ein."
+          "onScreenText": "sprezzo.app — Early Access",
+          "voiceover": "Sprezzo ist kostenlos im Early Access. Klicke auf „Einladung erhalten“ auf sprezzo.app."
         }
       ]
     }
