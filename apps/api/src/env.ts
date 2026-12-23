@@ -36,4 +36,5 @@ export interface WorkerEnv {
   GEMINI_TIER2_MODEL?: string;
   MINIAPP_URL?: string;
   USE_MOCK_AI?: string;
+  H15_FORMAT_EXPERIMENT?: string;
 }

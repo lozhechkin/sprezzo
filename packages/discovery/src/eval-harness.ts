@@ -1,9 +1,12 @@
 import {
+  assignStylistFormatVariant,
   buildCritiqueUserContext,
   composeCritiqueSystemPrompt,
+  formatCritiqueForTelegram,
   heuristicParseOverlayInstruction,
   LAYER_0_IMMUTABLE_KERNEL,
   PROMPT_VERSION,
+  STYLIST_FORMAT_VARIANTS,
   validateCritiqueVerdict,
 } from '@sprezzo/prompts';
 import {
@@ -331,6 +334,31 @@ export function runAutonomousDiscoveryEval(): DiscoveryEvalReport {
     id: 'EV-21-step6-before-after-prompt-context',
     passed: step6CtxOk,
     detail: `step6BeforeAfterContext=${step6CtxOk}`,
+  });
+
+  // 14. H-15 Stylist Response Format Exploration: all 3 variants preserve core critique fields & Step 6 delta across RU/EN/DE at $0 cost
+  const sampleVerdict = sampleLooks[0]!.review;
+  const priorBeforeLook: LookRecord = { ...sampleLooks[0]!, score: 7 };
+  const h15VariantsOk = STYLIST_FORMAT_VARIANTS.every((variant) =>
+    (['ru', 'en', 'de'] as const).every((loc) => {
+      const txt = formatCritiqueForTelegram(sampleVerdict, { newlyAdded: ['JCKT-001: Blazer'] }, loc, priorBeforeLook, variant);
+      return (
+        txt.includes('9/10') &&
+        txt.includes('7/10 → 9/10 (+2)') &&
+        txt.includes(sampleVerdict.comparison) &&
+        txt.includes(sampleVerdict.whatWorks) &&
+        txt.includes(sampleVerdict.mainConstraint.text) &&
+        txt.includes(sampleVerdict.actionableProbe) &&
+        txt.includes('JCKT-001: Blazer')
+      );
+    })
+  );
+  const stickyOk = assignStylistFormatVariant('tenant-alpha') === assignStylistFormatVariant('tenant-alpha');
+  const h15Ok = h15VariantsOk && stickyOk;
+  results.push({
+    id: 'EV-22-h15-stylist-format-variants',
+    passed: h15Ok,
+    detail: `variants=${STYLIST_FORMAT_VARIANTS.join(',')}, parityOk=${h15VariantsOk}, sticky=${stickyOk}`,
   });
 
   const passed = results.filter((r) => r.passed).length;

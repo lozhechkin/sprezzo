@@ -215,11 +215,38 @@ const TELEGRAM_LABELS: Record<
   },
 };
 
+export type CritiqueFormatVariant = 'structured' | 'concise' | 'visual_cue';
+
+export const STYLIST_FORMAT_VARIANTS: readonly CritiqueFormatVariant[] = ['structured', 'concise', 'visual_cue'] as const;
+
+export function isCritiqueFormatVariant(value: unknown): value is CritiqueFormatVariant {
+  return value === 'structured' || value === 'concise' || value === 'visual_cue';
+}
+
+/**
+ * Deterministic, sticky tenant-to-variant assignment for H-15 Stylist Response Format Exploration ($0 cost).
+ */
+export function assignStylistFormatVariant(tenantKey: string, override?: string): CritiqueFormatVariant {
+  const cleanOverride = String(override ?? '').trim().toLowerCase();
+  if (isCritiqueFormatVariant(cleanOverride)) {
+    return cleanOverride;
+  }
+  const key = String(tenantKey || 'default');
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const idx = (hash >>> 0) % STYLIST_FORMAT_VARIANTS.length;
+  return STYLIST_FORMAT_VARIANTS[idx] ?? 'structured';
+}
+
 export function formatCritiqueForTelegram(
   verdict: CritiqueVerdict,
   itemsSummary: string[] | CritiqueItemsDisplay,
   locale: Locale = 'ru',
-  beforeLook?: LookRecord | null
+  beforeLook?: LookRecord | null,
+  variant: CritiqueFormatVariant = 'structured'
 ): string {
   const lbl = TELEGRAM_LABELS[locale] ?? TELEGRAM_LABELS.ru;
   const headline =
@@ -227,14 +254,41 @@ export function formatCritiqueForTelegram(
       ? `${lbl.score}: ${verdict.score}/10 (${verdict.confidence}) — ${verdict.comparison}`
       : `${lbl.status}: ${verdict.status} (${verdict.confidence}) — ${verdict.comparison}`;
 
-  const lines = [
-    ...(beforeLook ? [lbl.afterCheckHeader(beforeLook.score, verdict.score)] : []),
-    headline,
-    `${lbl.whatWorks}: ${verdict.whatWorks}`,
-    `${lbl.constraint} [${verdict.mainConstraint.kind}]: ${verdict.mainConstraint.text}`,
-    `${lbl.probe}: ${verdict.actionableProbe}`,
-  ];
+  const beforeHeader = beforeLook ? [lbl.afterCheckHeader(beforeLook.score, verdict.score)] : [];
+  let bodyLines: string[];
 
+  if (variant === 'concise') {
+    const scoreBit =
+      verdict.status === 'complete'
+        ? `${lbl.score}: ${verdict.score}/10 (${verdict.confidence})`
+        : `${lbl.status}: ${verdict.status} (${verdict.confidence})`;
+    const showComparison = Boolean(beforeLook) || verdict.status !== 'complete';
+    bodyLines = [
+      ...beforeHeader,
+      `${scoreBit} · ${lbl.probe}: ${verdict.actionableProbe}`,
+      ...(showComparison ? [verdict.comparison] : []),
+      `${lbl.whatWorks}: ${verdict.whatWorks}`,
+      `${lbl.constraint} [${verdict.mainConstraint.kind}]: ${verdict.mainConstraint.text}`,
+    ];
+  } else if (variant === 'visual_cue') {
+    bodyLines = [
+      ...beforeHeader,
+      `📊 ${headline}`,
+      `✅ ${lbl.whatWorks}: ${verdict.whatWorks}`,
+      `🎯 ${lbl.constraint} [${verdict.mainConstraint.kind}]: ${verdict.mainConstraint.text}`,
+      `✨ ${lbl.probe}: ${verdict.actionableProbe}`,
+    ];
+  } else {
+    bodyLines = [
+      ...beforeHeader,
+      headline,
+      `${lbl.whatWorks}: ${verdict.whatWorks}`,
+      `${lbl.constraint} [${verdict.mainConstraint.kind}]: ${verdict.mainConstraint.text}`,
+      `${lbl.probe}: ${verdict.actionableProbe}`,
+    ];
+  }
+
+  const lines = [...bodyLines];
   const newlyAdded = Array.isArray(itemsSummary) ? itemsSummary : (itemsSummary.newlyAdded ?? []);
   const matchedExisting = Array.isArray(itemsSummary) ? [] : (itemsSummary.matchedExisting ?? []);
 
