@@ -13,7 +13,12 @@ import {
   type Locale,
   type TenantScopedRepo,
 } from '@sprezzo/domain';
-import { formatCritiqueForTelegram } from '@sprezzo/prompts';
+import {
+  assignStylistFormatVariant,
+  formatCritiqueForTelegram,
+  isCritiqueFormatVariant,
+  type CritiqueFormatVariant,
+} from '@sprezzo/prompts';
 import type { MediaBucket, WorkerEnv } from './env.js';
 import { getBotMessages } from './i18n.js';
 
@@ -139,6 +144,12 @@ function buildInviteDeepLink(botUsername: string | undefined, code: string): str
 }
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MiB
+
+function resolveH15FormatVariant(env: WorkerEnv, tenantHash: string): CritiqueFormatVariant {
+  const raw = String(env.H15_FORMAT_EXPERIMENT ?? '').trim().toLowerCase();
+  if (isCritiqueFormatVariant(raw)) return raw;
+  return raw === 'true' ? assignStylistFormatVariant(tenantHash) : 'structured';
+}
 
 export async function handleTelegramUpdate(params: {
   update: TelegramUpdate;
@@ -791,9 +802,10 @@ export async function handleTelegramUpdate(params: {
     if (duplicate) {
       const existingLook = await repo.getLook(tenant.tenantId, duplicate.lookId);
       if (existingLook) {
+        const dedupVariant = resolveH15FormatVariant(env, tgHash);
         await tg.sendMessage(
           chatId,
-          `${m.dedupNotice}\n\n${formatCritiqueForTelegram(existingLook.review, [], tenant.locale)}`
+          `${m.dedupNotice}\n\n${formatCritiqueForTelegram(existingLook.review, [], tenant.locale, null, dedupVariant)}`
         );
         return { ok: true, action: 'photo_dedup_hit' };
       }
@@ -873,11 +885,18 @@ export async function handleTelegramUpdate(params: {
         nowIso,
       });
 
+      const formatVariant = resolveH15FormatVariant(env, tgHash);
+
       await repo.recordProductEvent({
         tenantHash: tgHash,
         eventName: 'first_feedback_or_look_completed',
         promptVersion: analysis.promptVersion,
-        featureFlags: { locale: tenant.locale, ...(beforeLook ? { afterCheckOf: beforeLook.lookId } : {}) },
+        featureFlags: {
+          locale: tenant.locale,
+          formatVariant,
+          lookId: saved.look.lookId,
+          ...(beforeLook ? { afterCheckOf: beforeLook.lookId } : {}),
+        },
         nowIso,
       });
 
@@ -897,6 +916,7 @@ export async function handleTelegramUpdate(params: {
             afterScore: analysis.verdict.score,
             scoreDelta,
             locale: tenant.locale,
+            formatVariant,
           },
           nowIso,
         });
@@ -931,7 +951,7 @@ export async function handleTelegramUpdate(params: {
         .filter((i) => i.confirmedByUser || i.wearCount > 1)
         .map((i) => `${i.code}: ${i.title}`);
       const replyText =
-        formatCritiqueForTelegram(analysis.verdict, { newlyAdded, matchedExisting }, tenant.locale, beforeLook) +
+        formatCritiqueForTelegram(analysis.verdict, { newlyAdded, matchedExisting }, tenant.locale, beforeLook, formatVariant) +
         privacyReceipt;
       await tg.sendMessage(chatId, replyText, inlineKeyboard.length > 0 ? { inline_keyboard: inlineKeyboard } : undefined);
       return { ok: true, action: beforeLook ? 'look_after_check_analyzed' : 'look_analyzed' };
