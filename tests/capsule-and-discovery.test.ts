@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildDeterministicTravelCapsule,
   suggestDailyOutfits,
@@ -184,13 +184,20 @@ describe('Autonomous Discovery Cycle #1: Evals, Tier 0 Capsule & Privacy Receipt
     expect(cohorts.probeUsefulCount).toBe(1);
     expect(cohorts.hallucinationFlagCount).toBe(0);
 
-    // Verify /api/admin/pulse returns live SQL cohorts & Sync Brief renders cleanly
+    // Verify /api/admin/pulse returns live SQL cohorts & Sync Brief renders cleanly (pin clock to fixture date)
     const app = createApp(() => ({ repo, gateway, telegramClient: tg }));
-    const pulseRes = await app.request(
-      'http://localhost/api/admin/pulse',
-      { headers: { Authorization: 'Bearer admin-secret' } },
-      env
-    );
+    vi.useFakeTimers();
+    let pulseRes: Response;
+    try {
+      vi.setSystemTime(new Date('2026-12-16T10:00:00Z'));
+      pulseRes = await app.request(
+        'http://localhost/api/admin/pulse',
+        { headers: { Authorization: 'Bearer admin-secret' } },
+        env
+      );
+    } finally {
+      vi.useRealTimers();
+    }
     expect(pulseRes.status).toBe(200);
     const pulse = (await pulseRes.json()) as {
       cohorts: { startedUsers: number; usersWithFirstFeedback: number; probeUsefulRatePct: number; hallucinationRatePct: number; overlayAdoptionPct: number };
