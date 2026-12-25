@@ -27,6 +27,19 @@ jobs:
       - name: Typecheck, unit & e2e tests, Mini App build
         run: npm run check
 
+      - name: Set up Python Playwright for real browser E2E
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright Chromium
+        run: |
+          pip install --quiet playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Playwright E2E suite (desktop + mobile)
+        run: python tests/e2e/playwright_step6_e2e.py
+
       - name: Secret scan (gitleaks)
         uses: gitleaks/gitleaks-action@v2
         env:
