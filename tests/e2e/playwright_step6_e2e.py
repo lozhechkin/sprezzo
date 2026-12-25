@@ -386,8 +386,7 @@ def test_miniapp(browser: Any, base_url: str) -> int:
         }
 
         context = browser.new_context(viewport=vp)
-        context.add_init_script(
-            """
+        tg_mock_js = """
             window.Telegram = {
               WebApp: {
                 initData: 'query_id=e2e&user=%7B%22id%22%3A123%7D&auth_date=1700000000&hash=mock',
@@ -395,10 +394,15 @@ def test_miniapp(browser: Any, base_url: str) -> int:
                 expand() {},
               }
             };
-            """
-        )
+        """
+        context.add_init_script(tg_mock_js)
         page = context.new_page()
         errors = attach_error_collectors(page)
+        # Prevent external telegram-web-app.js from overwriting our mock or adding network flake
+        page.route(
+            "https://telegram.org/js/telegram-web-app.js",
+            lambda r: r.fulfill(status=200, content_type="application/javascript", body=tg_mock_js),
+        )
         page.route("**/api/**", make_miniapp_mock_handler(state))
 
         page.goto(base_url, wait_until="networkidle", timeout=30000)
