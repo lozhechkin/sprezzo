@@ -157,6 +157,36 @@ def test_landing(browser: Any, base_url: str) -> int:
 
             if vp_name == "mobile":
                 assert_no_horizontal_overflow(label, page)
+                # Regression (UX Wave 2): all 3 example tabs stay on a single row at 390px
+                tab_tops = page.evaluate(
+                    "() => [...document.querySelectorAll('.example-tab')].map(el => Math.round(el.getBoundingClientRect().top))"
+                )
+                assert len(tab_tops) == 3 and (max(tab_tops) - min(tab_tops)) <= 2, (
+                    f"[{label}] Example tabs wrapped onto multiple lines: tops={tab_tops}"
+                )
+
+            # Regression (UX Wave 2): minimum 40px touch targets on brand, lang switcher, and Apply tip button
+            tap_violations = page.evaluate(
+                """() => {
+                    const issues = [];
+                    const check = (el, name, minW, minH) => {
+                        const r = el.getBoundingClientRect();
+                        if (r.width === 0 && r.height === 0) return;
+                        if (r.width < minW - 0.5 || r.height < minH - 0.5) {
+                            issues.push(`${name}(${Math.round(r.width)}x${Math.round(r.height)})`);
+                        }
+                    };
+                    const brand = document.querySelector('.brand');
+                    if (brand) check(brand, 'brand', 40, 40);
+                    for (const a of document.querySelectorAll('.lang-switcher a')) {
+                        check(a, `lang:${a.textContent.trim()}`, 40, 40);
+                    }
+                    const activeBtn = document.querySelector('.ba-panel:not([hidden]) .ba-toggle-btn');
+                    if (activeBtn) check(activeBtn, 'ba-toggle-btn', 40, 40);
+                    return issues;
+                }"""
+            )
+            assert not tap_violations, f"[{label}] Small touch targets (<40px): {tap_violations}"
 
             assert_clean_run(label, errors)
             context.close()
