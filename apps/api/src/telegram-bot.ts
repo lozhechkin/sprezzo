@@ -148,7 +148,7 @@ export function detectNaturalLanguageSwitch(text: string): Locale | null {
   const trimmed = text.trim();
   if (!trimmed || trimmed.length > 80 || trimmed.startsWith('/')) return null;
   if (
-    /^(?:(?:переключи(?:сь)?|перейди|говори|отвечай|пиши|смени(?:\s+язык)?|поменяй(?:\s+язык)?|давай|можно|пожалуйста)\s+)*(?:по-?русски|на\s+русск(?:ий|ом)(?:\s+язык(?:е)?)?|русский(?:\s+язык)?)\s*[.!?]*$/i.test(
+    /^(?:(?:переключи(?:сь)?|перейди|говори|отвечай|пиши|смени(?:\s+язык)?|поменяй(?:\s+язык)?|давай|можно|пожалуйста)\s+)*(?:по-?русски|на\s+русск(?:ий|ом)(?:\s+язык(?:е)?)?|русский(?:\s+язык)?)(?:\s+пожалуйста)?\s*[.!?]*$/i.test(
       trimmed
     ) ||
     /(?:switch|change|speak|reply|write|talk)\s+(?:to\s+|in\s+)?russian\b/i.test(trimmed) ||
@@ -157,7 +157,7 @@ export function detectNaturalLanguageSwitch(text: string): Locale | null {
     return 'ru';
   }
   if (
-    /^(?:(?:switch|change(?:\s+language)?|speak|reply|write|talk|use|please)\s+)*(?:to\s+|in\s+)?english\s*[.!?]*$/i.test(
+    /^(?:(?:switch|change(?:\s+language)?|speak|reply|write|talk|use|please)\s+)*(?:to\s+|in\s+)?english(?:\s+please)?\s*[.!?]*$/i.test(
       trimmed
     ) ||
     /(?:переключи(?:сь)?|перейди|говори|отвечай|пиши|смени(?:\s+язык)?|поменяй(?:\s+язык)?)\s+(?:на\s+английск(?:ий|ом)|по-?английски)/i.test(
@@ -168,7 +168,7 @@ export function detectNaturalLanguageSwitch(text: string): Locale | null {
     return 'en';
   }
   if (
-    /^(?:(?:wechsel(?:e)?|sprich|antworte|schreib(?:e)?|bitte)\s+)*(?:auf\s+)?deutsch\s*[.!?]*$/i.test(trimmed) ||
+    /^(?:(?:wechsel(?:e)?|sprich|antworte|schreib(?:e)?|bitte)\s+)*(?:auf\s+)?deutsch(?:\s+bitte)?\s*[.!?]*$/i.test(trimmed) ||
     /(?:switch|change|speak|reply|write)\s+(?:to\s+|in\s+)?german\b/i.test(trimmed) ||
     /(?:переключи(?:сь)?|перейди|говори|отвечай|пиши|смени(?:\s+язык)?|поменяй(?:\s+язык)?)\s+(?:на\s+немецк(?:ий|ом)|по-?немецки)/i.test(
       trimmed
