@@ -56,6 +56,17 @@ const DEMO_ITEMS: MiniAppItem[] = [
   },
 ];
 
+function formatLookDate(iso: string, locale: Locale): string {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return iso.slice(0, 10);
+  const [, , month, day] = m;
+  if (locale === 'en') {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${months[Math.max(0, Number(month) - 1)] ?? month} ${Number(day)}`;
+  }
+  return `${day}.${month}`;
+}
+
 export function App() {
   const [locale, setLocale] = useState<Locale>(() => detectInitialLocale());
   const t = MINIAPP_STRINGS[locale];
@@ -434,7 +445,7 @@ export function App() {
                   <article key={look.lookId} className="card">
                     <div className="card-head">
                       <span className="meta">
-                        {look.createdAt.slice(0, 10)} {look.occasion ? `· ${look.occasion}` : ''}
+                        {formatLookDate(look.createdAt, locale)} {look.occasion ? `· ${look.occasion}` : ''}
                       </span>
                       <span className="score">{look.status === 'complete' ? `${look.score}/10` : look.status}</span>
                     </div>

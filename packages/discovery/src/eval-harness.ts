@@ -349,7 +349,8 @@ export function runAutonomousDiscoveryEval(): DiscoveryEvalReport {
         txt.includes(sampleVerdict.whatWorks) &&
         txt.includes(sampleVerdict.mainConstraint.text) &&
         txt.includes(sampleVerdict.actionableProbe) &&
-        txt.includes('JCKT-001: Blazer')
+        txt.includes('Blazer') &&
+        !txt.includes('JCKT-001')
       );
     })
   );

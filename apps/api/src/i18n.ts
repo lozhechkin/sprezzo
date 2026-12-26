@@ -38,6 +38,7 @@ export interface BotMessages {
   }) => string;
   consentRequired: string;
   consentAccepted: string;
+  consentAcceptedAnalyzing: string;
   legalSummary: (version: string, accepted: boolean) => string;
   langPrompt: (current: Locale) => string;
   langUpdated: string;
@@ -79,7 +80,7 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     languageName: 'Русский',
     openMiniAppBtn: 'Открыть мой гардероб',
     openWardrobeBtn: 'Открыть гардероб',
-    confirmItemBtn: (code, title) => `✓ Подтвердить: ${code} ${title.slice(0, 28)}`,
+    confirmItemBtn: (_code, title) => `✓ Подтвердить: ${title.slice(0, 32)}`,
     usefulBtn: '👍 Полезно',
     wrongFactBtn: '⚠️ Ошибка факта',
     afterCheckBtn: '🔄 Проверить после правки',
@@ -138,7 +139,8 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       ].join('\n'),
     consentRequired:
       'Перед первым AI-разбором нужно принять Лицензионное соглашение (EULA), Условия использования, Политику конфиденциальности и Дисклеймер AI-стилиста. Ознакомься кнопками ниже и нажми «Принять».',
-    consentAccepted: '✅ Согласие зафиксировано! Теперь можно присылать фото для разбора по протоколу «Критика 2.0».',
+    consentAccepted: '✅ Согласие сохранено! Пришли фото образа в полный рост — разберу его за 15–30 секунд.',
+    consentAcceptedAnalyzing: '✅ Согласие сохранено! Разбираю фото, которое ты только что прислал…',
     legalSummary: (version, accepted) =>
       [
         `📜 Правовые документы Sprezzo (версия ${version}):`,
@@ -157,7 +159,7 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       'Привет! Я Sprezzo — честный AI-стилист и пассивный гардероб без анкет.',
       '',
       'Просто пришли утреннее селфи в полный рост (можно с подписью повода/погоды).',
-      '• Через 15–30 секунд получишь честный разбор по протоколу «Критика 2.0» без лести.',
+      '• Через 15–30 секунд получишь честный разбор образа без лести и конкретную правку.',
       '• Вещи сами добавятся в твой шкаф — подтвердишь в 1 тап.',
       '• Хочешь мягче, жёстче или конкретную эстетику («90-е», «sprezzatura»)? Просто напиши мне об этом в чат.',
       '',
@@ -171,12 +173,12 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     capsuleEmpty:
       'В пассивном шкафу пока нет вещей для капсулы. Пришли 1–2 утренних селфи, и я соберу капсулу из твоих реальных вещей.',
     capsuleHeader: (days, occasion, count, list) =>
-      `Капсула на ${days} дн. (${occasion}, Tier 0 · $0):\nВещей в чемодан: ${count} — ${list}`,
+      `Капсула на ${days} дн. (${occasion}):\nВещей в чемодан: ${count} — ${list}`,
     capsuleDay: (day, text) => `День ${day}: ${text}`,
     capsuleGapsHeader: 'Пробелы шкафа:',
-    styleReset: 'Стилевой слой сброшен к базовому протоколу «Критика 2.0» (прямой честный тон, средняя строгость).',
+    styleReset: 'Настройки стиля сброшены к базовому режиму (прямой честный тон, средняя строгость).',
     styleDefault: [
-      'Активный режим: базовая «Критика 2.0» (прямой честный тон, средняя строгость, без лести).',
+      'Активный режим: базовый (прямой честный тон, средняя строгость, без лести).',
       '',
       'Чтобы настроить под себя, просто напиши обычным сообщением в чат:',
       '• «смягчи тон, говори бережнее»',
@@ -184,15 +186,15 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       '• «мой ориентир — sprezzatura» или «хочу эстетику 90-х»',
       '• «сбрось стиль» (или /style reset) — вернуть базовый режим.',
     ].join('\n'),
-    styleCustomHeader: (version) => `Активный стилевой слой (v${version}):`,
+    styleCustomHeader: (version) => `Твои настройки стиля (v${version}):`,
     styleToneLine: (tone, strictness) => `• Тон: ${tone} (строгость: ${strictness})`,
     styleAestheticLine: (aesthetic) => `• Ориентир: ${aesthetic}`,
     styleHardPrefsLine: (prefs) => `• Жёсткие предпочтения: ${prefs}`,
     styleCustomRulesLine: (rules) => `• Свои правила: ${rules}`,
-    styleCustomFooter: 'Напиши новое пожелание текстом в чат, чтобы дополнить слой, или /style reset для сброса к «Критике 2.0».',
-    styleUpdatedHeader: (version) => `Стилевой слой обновлён (v${version}):`,
+    styleCustomFooter: 'Напиши новое пожелание текстом в чат, чтобы дополнить настройки, или /style reset для сброса.',
+    styleUpdatedHeader: (version) => `Настройки стиля обновлены (v${version}):`,
     styleUpdatedFooter:
-      'Следующий разбор автоматически учтёт это правило. Сбросить к базовой «Критике 2.0» можно в Mini App или фразой «сбрось стиль».',
+      'Следующий разбор автоматически учтёт это правило. Сбросить можно в Mini App или фразой «сбрось стиль».',
     helpText: [
       'Sprezzo — справка по командам:',
       '',
@@ -229,7 +231,7 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     hourlyRateLimited: (limit) =>
       `Сработал защитный лимит: не более ${limit} новых фото в час. Попробуй снова в следующем часе — гардероб, /outfit, /capsule и /digest доступны без ограничений ($0).`,
     privacyReceipt:
-      '\n\n🔒 Privacy receipt: EXIF/GPS вырезан на лету до сохранения • без распознавания лиц • /delete_me удаляет всё в 1 клик.',
+      '\n\n🔒 Приватность: EXIF/GPS вырезан до сохранения • без распознавания лиц • /delete_me удаляет всё в 1 клик.',
     budgetKillSwitch:
       'Месячный бюджет AI-разборов бета-стенда временно на паузе (сработал защитный лимит). Твой гардероб и история в Mini App полностью доступны.',
     userQuotaExceeded: (metric) =>
@@ -242,7 +244,7 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     languageName: 'English',
     openMiniAppBtn: 'Open my wardrobe',
     openWardrobeBtn: 'Open wardrobe',
-    confirmItemBtn: (code, title) => `✓ Confirm: ${code} ${title.slice(0, 28)}`,
+    confirmItemBtn: (_code, title) => `✓ Confirm: ${title.slice(0, 32)}`,
     usefulBtn: '👍 Useful',
     wrongFactBtn: '⚠️ Fact error',
     afterCheckBtn: '🔄 Check updated outfit',
@@ -301,7 +303,8 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       ].join('\n'),
     consentRequired:
       'Before your first AI outfit critique, please review and accept our EULA, Terms of Service, Privacy Policy, and AI Styling Disclaimer using the buttons below.',
-    consentAccepted: '✅ Consent recorded! You can now send a full-length selfie for a Critique 2.0 review.',
+    consentAccepted: '✅ Consent saved! Send a full-length outfit photo and I’ll review it in 15–30 seconds.',
+    consentAcceptedAnalyzing: '✅ Consent saved! Reviewing the photo you just sent…',
     legalSummary: (version, accepted) =>
       [
         `📜 Sprezzo Legal Documents (version ${version}):`,
@@ -320,7 +323,7 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       'Hi! I am Sprezzo — an honest AI stylist & passive wardrobe with zero questionnaires.',
       '',
       'Just send a full-length morning mirror selfie (optionally with occasion/weather in the caption).',
-      '• In 15–30 seconds you get a direct, honest Critique 2.0 review with zero flattery.',
+      '• In 15–30 seconds you get a direct, honest outfit review with zero flattery and one concrete tip.',
       '• Garments are extracted into your passive closet — confirm them in 1 tap.',
       '• Want a softer tone, stricter critique, or specific aesthetic ("90s", "sprezzatura")? Just tell me in chat.',
       '',
@@ -334,12 +337,12 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     capsuleEmpty:
       'Your passive closet has no items for a capsule yet. Send 1–2 morning selfies and I will pack a capsule from your real wardrobe.',
     capsuleHeader: (days, occasion, count, list) =>
-      `${days}-day capsule (${occasion}, Tier 0 · $0):\nItems to pack: ${count} — ${list}`,
+      `${days}-day capsule (${occasion}):\nItems to pack: ${count} — ${list}`,
     capsuleDay: (day, text) => `Day ${day}: ${text}`,
     capsuleGapsHeader: 'Wardrobe gaps:',
-    styleReset: 'Style overlay reset to default Critique 2.0 (direct honest tone, medium strictness).',
+    styleReset: 'Style preferences reset to default (direct honest tone, medium strictness).',
     styleDefault: [
-      'Active mode: default Critique 2.0 (direct honest tone, medium strictness, zero flattery).',
+      'Active mode: default (direct honest tone, medium strictness, zero flattery).',
       '',
       'To customize your voice, just write a normal message in chat:',
       '• "softer tone, be gentler"',
@@ -347,15 +350,15 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       '• "target aesthetic: sprezzatura" or "90s minimalism"',
       '• /style reset — return to default mode.',
     ].join('\n'),
-    styleCustomHeader: (version) => `Active style overlay (v${version}):`,
+    styleCustomHeader: (version) => `Your style preferences (v${version}):`,
     styleToneLine: (tone, strictness) => `• Tone: ${tone} (strictness: ${strictness})`,
     styleAestheticLine: (aesthetic) => `• Target aesthetic: ${aesthetic}`,
     styleHardPrefsLine: (prefs) => `• Hard preferences: ${prefs}`,
     styleCustomRulesLine: (rules) => `• Custom rules: ${rules}`,
-    styleCustomFooter: 'Send a new text instruction to update your overlay, or /style reset to restore Critique 2.0.',
-    styleUpdatedHeader: (version) => `Style overlay updated (v${version}):`,
+    styleCustomFooter: 'Send a new text instruction to update your preferences, or /style reset to restore defaults.',
+    styleUpdatedHeader: (version) => `Style preferences updated (v${version}):`,
     styleUpdatedFooter:
-      'Your next critique will follow this rule automatically. Reset anytime via Mini App or /style reset.',
+      'Your next review will follow this rule automatically. Reset anytime via Mini App or /style reset.',
     helpText: [
       'Sprezzo — Command Reference:',
       '',
@@ -405,7 +408,7 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     languageName: 'Deutsch',
     openMiniAppBtn: 'Meine Garderobe öffnen',
     openWardrobeBtn: 'Garderobe öffnen',
-    confirmItemBtn: (code, title) => `✓ Bestätigen: ${code} ${title.slice(0, 28)}`,
+    confirmItemBtn: (_code, title) => `✓ Bestätigen: ${title.slice(0, 32)}`,
     usefulBtn: '👍 Hilfreich',
     wrongFactBtn: '⚠️ Faktenfehler',
     afterCheckBtn: '🔄 Geändertes Outfit prüfen',
@@ -464,7 +467,8 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       ].join('\n'),
     consentRequired:
       'Bitte lies und akzeptiere vor deiner ersten KI-Outfit-Analyse die EULA, Nutzungsbedingungen, Datenschutzerklärung und den KI-Styling-Hinweis über die Buttons unten.',
-    consentAccepted: '✅ Zustimmung gespeichert! Sende jetzt einfach ein Ganzkörper-Selfie für deine Kritik 2.0.',
+    consentAccepted: '✅ Zustimmung gespeichert! Sende jetzt einfach ein Ganzkörper-Foto deines Outfits.',
+    consentAcceptedAnalyzing: '✅ Zustimmung gespeichert! Ich analysiere jetzt dein Foto…',
     legalSummary: (version, accepted) =>
       [
         `📜 Rechtliche Dokumente von Sprezzo (Version ${version}):`,
@@ -483,7 +487,7 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       'Hallo! Ich bin Sprezzo — ein ehrlicher KI-Stylist & passiver Kleiderschrank ohne Fragebögen.',
       '',
       'Sende einfach ein Ganzkörper-Selfie (optional mit Anlass/Wetter in der Bildunterschrift).',
-      '• In 15–30 Sekunden bekommst du eine ehrliche Kritik 2.0 ohne Schmeichelei.',
+      '• In 15–30 Sekunden bekommst du ehrliches Outfit-Feedback ohne Schmeichelei und einen konkreten Tipp.',
       '• Deine Kleidungsstücke landen automatisch im Schrank — Bestätigung mit 1 Tipp.',
       '• Lieber sanfter, strenger oder ein Stil-Ziel („90er“, „sprezzatura“)? Schreib es einfach in den Chat.',
       '',
@@ -497,12 +501,12 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     capsuleEmpty:
       'Dein passiver Kleiderschrank enthält noch keine Teile für eine Reisekapsel. Sende 1–2 Morgen-Selfies, dann erstelle ich eine Kapsel aus deiner echten Garderobe.',
     capsuleHeader: (days, occasion, count, list) =>
-      `Reisekapsel für ${days} Tage (${occasion}, Tier 0 · $0):\nTeile für den Koffer: ${count} — ${list}`,
+      `Reisekapsel für ${days} Tage (${occasion}):\nTeile für den Koffer: ${count} — ${list}`,
     capsuleDay: (day, text) => `Tag ${day}: ${text}`,
     capsuleGapsHeader: 'Lücken im Schrank:',
-    styleReset: 'Stil-Overlay auf Standard „Kritik 2.0“ zurückgesetzt (direkter ehrlicher Ton, mittlere Strenge).',
+    styleReset: 'Stil-Einstellungen auf Standard zurückgesetzt (direkter ehrlicher Ton, mittlere Strenge).',
     styleDefault: [
-      'Aktiver Modus: Standard „Kritik 2.0“ (direkter ehrlicher Ton, mittlere Strenge, ohne Schmeichelei).',
+      'Aktiver Modus: Standard (direkter ehrlicher Ton, mittlere Strenge, ohne Schmeichelei).',
       '',
       'Zum Anpassen schreib einfach eine normale Nachricht in den Chat:',
       '• „sanfterer Ton, bitte freundlicher“',
@@ -510,15 +514,15 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       '• „mein Stilziel ist sprezzatura“ oder „90er Minimalismus“',
       '• /style reset — zurück zum Standard.',
     ].join('\n'),
-    styleCustomHeader: (version) => `Aktives Stil-Overlay (v${version}):`,
+    styleCustomHeader: (version) => `Deine Stil-Einstellungen (v${version}):`,
     styleToneLine: (tone, strictness) => `• Ton: ${tone} (Strenge: ${strictness})`,
     styleAestheticLine: (aesthetic) => `• Stilziel: ${aesthetic}`,
     styleHardPrefsLine: (prefs) => `• Feste Vorlieben: ${prefs}`,
     styleCustomRulesLine: (rules) => `• Eigene Regeln: ${rules}`,
     styleCustomFooter: 'Schreibe eine neue Nachricht zum Ergänzen oder /style reset zum Zurücksetzen.',
-    styleUpdatedHeader: (version) => `Stil-Overlay aktualisiert (v${version}):`,
+    styleUpdatedHeader: (version) => `Stil-Einstellungen aktualisiert (v${version}):`,
     styleUpdatedFooter:
-      'Deine nächste Kritik berücksichtigt diese Regel automatisch. Zurücksetzen jederzeit in der Mini App oder per /style reset.',
+      'Dein nächstes Feedback berücksichtigt diese Regel automatisch. Zurücksetzen jederzeit in der Mini App oder per /style reset.',
     helpText: [
       'Sprezzo — Befehlsübersicht:',
       '',

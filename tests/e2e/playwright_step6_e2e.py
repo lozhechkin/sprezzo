@@ -480,8 +480,8 @@ def test_miniapp(browser: Any, base_url: str) -> int:
         # 5. Style tab: customize style overlay
         page.get_by_role("button", name="Стиль", exact=True).click()
         page.locator("textarea, input[type='text']").first.fill("sprezzatura, мягче тон")
-        page.get_by_role("button", name="Сохранить слой стиля").click()
-        page.wait_for_function("() => document.body.innerText.includes('Стилевой слой обновлён')", timeout=5000)
+        page.get_by_role("button", name="Сохранить настройки стиля").click()
+        page.wait_for_function("() => document.body.innerText.includes('Настройки стиля обновлены')", timeout=5000)
 
         # 6. Data tab: invites & anonymized feedback
         page.get_by_role("button", name="Данные", exact=True).click()

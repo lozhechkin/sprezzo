@@ -219,6 +219,10 @@ export class ProductAIGateway {
     const critiqueTier = useTier1ForCritique ? 'tier1' : 'tier2';
     const critiqueModel = useTier1ForCritique ? this.models.tier1Model : this.models.tier2Model;
 
+    const excludeWornItemIds = detectedGarments
+      .map((g) => g.matchedItemId)
+      .filter((id): id is string => Boolean(id));
+
     const critiqueRes = await this.provider.invoke({
       tier: critiqueTier,
       model: critiqueModel,
@@ -229,6 +233,7 @@ export class ProductAIGateway {
         recentLooks: params.recentLooks,
         locale: params.locale,
         beforeLook: params.beforeLook,
+        excludeWornItemIds,
       }),
       imageBase64Jpeg: params.imageBase64Jpeg,
       maxOutputTokens: 700,

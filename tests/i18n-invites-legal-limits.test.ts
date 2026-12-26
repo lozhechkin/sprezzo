@@ -223,7 +223,7 @@ describe('RU/EN/DE i18n, Referral Invite Graph, Legal Consent Gate, Admin Bans &
     expect(media.store.size).toBe(0);
     expect(sent[0]).toContain('EULA');
 
-    // 4) Accept consent via /accept -> photo analysis now succeeds!
+    // 4) Accept consent via /accept -> pending blocked photo is immediately analyzed!
     const acc = await handleTelegramUpdate({
       update: {
         update_id: 2,
@@ -235,9 +235,12 @@ describe('RU/EN/DE i18n, Referral Invite Graph, Legal Consent Gate, Admin Bans &
       media,
       tg,
     });
-    expect(acc.action).toBe('legal_consent_accepted');
+    expect(acc.action).toBe('legal_consent_accepted_and_analyzed');
+    expect(downloadCalled).toBe(1);
+    expect(media.store.size).toBe(1);
 
-    const okPhoto = await handleTelegramUpdate({
+    // Resending the same photo hits SHA-256 dedup at $0 cost
+    const dupPhoto = await handleTelegramUpdate({
       update: {
         update_id: 3,
         message: {
@@ -253,8 +256,7 @@ describe('RU/EN/DE i18n, Referral Invite Graph, Legal Consent Gate, Admin Bans &
       media,
       tg,
     });
-    expect(okPhoto.action).toBe('look_analyzed');
-    expect(downloadCalled).toBe(1);
+    expect(dupPhoto.action).toBe('photo_dedup_hit');
     expect(media.store.size).toBe(1);
   });
 

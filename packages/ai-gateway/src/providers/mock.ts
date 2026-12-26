@@ -65,31 +65,76 @@ export class MockModelProvider implements ModelProvider {
     const isAfterCheck = req.userText.includes('BEFORE -> AFTER VERIFICATION MODE (STEP 6)');
     const beforeLookMatch = req.userText.match(/- Previous lookId:\s*(look_[a-zA-Z0-9_-]+)/);
     const beforeLookId = beforeLookMatch?.[1];
+    const isEn = req.userText.includes('REQUIRED OUTPUT LANGUAGE: ENGLISH ONLY');
+    const isDe = req.userText.includes('REQUIRED OUTPUT LANGUAGE: GERMAN ONLY');
     const score = isAfterCheck ? 9 : 8;
+    const verdictPayload = isEn
+      ? {
+          status: 'complete',
+          score,
+          confidence: 'high',
+          comparison: isAfterCheck
+            ? `After the adjustment, the outfit looks noticeably cleaner than ${beforeLookId ?? 'the previous version'}.`
+            : hasCustomOverlay
+              ? 'Custom style preferences applied; clean baseline proportions.'
+              : 'First baseline look: balanced silhouette and calm palette.',
+          whatWorks: 'Structured navy top and calm grey trousers hold clean proportions without visual clutter.',
+          mainConstraint: {
+            kind: 'taste',
+            text: isAfterCheck
+              ? 'No critical constraints remain after the change.'
+              : 'Footwear and belt stay very understated — adding a textured layer would sharpen the look.',
+          },
+          actionableProbe: isAfterCheck
+            ? 'No verified improvement needed.'
+            : 'Try layering a textured cream knit under the jacket while keeping these trousers.',
+          anchorLookIds: beforeLookId ? [beforeLookId] : [],
+        }
+      : isDe
+        ? {
+            status: 'complete',
+            score,
+            confidence: 'high',
+            comparison: isAfterCheck
+              ? `Nach der Anpassung wirkt der Look deutlich stimmiger als ${beforeLookId ?? 'zuvor'}.`
+              : 'Erster Referenz-Look: ausgewogene Silhouette und ruhige Farben.',
+            whatWorks: 'Klare vertikale Linie zwischen dunklem Oberteil und grauer Hose.',
+            mainConstraint: {
+              kind: 'taste',
+              text: isAfterCheck
+                ? 'Keine wesentlichen Einschränkungen mehr.'
+                : 'Sehr zurückhaltende Schuhe — eine strukturierte Schicht würde den Look beleben.',
+            },
+            actionableProbe: isAfterCheck
+              ? 'Keine bestätigte Verbesserung erforderlich.'
+              : 'Probiere einen strukturierten Strick unter der Jacke.',
+            anchorLookIds: beforeLookId ? [beforeLookId] : [],
+          }
+        : {
+            status: 'complete',
+            score,
+            confidence: 'high',
+            comparison: isAfterCheck
+              ? `После правки образ стал собраннее по сравнению с ${beforeLookId ?? 'предыдущим кадром'}: снято главное ограничение.`
+              : hasCustomOverlay
+                ? 'Учтён персональный стилевой слой; чистый ориентир относительно базы.'
+                : 'Первая опорная точка в истории: сбалансированный силуэт.',
+            whatWorks: 'Чёткая вертикаль тёмно-синего верха и спокойного серого низа держит пропорции без визуального шума.',
+            mainConstraint: {
+              kind: 'taste',
+              text: isAfterCheck
+                ? 'Критичных ограничений после корректировки не осталось.'
+                : 'Обувь и поясной акцент нейтральны — комплект спокойный, без выраженной фактурной подписи.',
+            },
+            actionableProbe: isAfterCheck
+              ? 'Подтверждённого улучшения не требуется.'
+              : 'Попробовать фактурный трикотаж под пиджак при прохладной погоде, сохранив текущие брюки.',
+            anchorLookIds: beforeLookId ? [beforeLookId] : [],
+          };
     return {
       provider: this.name,
       model: req.model,
-      text: JSON.stringify({
-        status: 'complete',
-        score,
-        confidence: 'high',
-        comparison: isAfterCheck
-          ? `После правки образ стал собраннее по сравнению с ${beforeLookId ?? 'предыдущим кадром'}: снято главное ограничение.`
-          : hasCustomOverlay
-            ? 'Учтён персональный стилевой слой; чистый ориентир относительно базы.'
-            : 'Первая опорная точка в истории: сбалансированный силуэт.',
-        whatWorks: 'Чёткая вертикаль тёмно-синего верха и спокойного серого низа держит пропорции без визуального шума.',
-        mainConstraint: {
-          kind: 'taste',
-          text: isAfterCheck
-            ? 'Критичных ограничений после корректировки не осталось.'
-            : 'Обувь и поясной акцент нейтральны — комплект спокойный, без выраженной фактурной подписи.',
-        },
-        actionableProbe: isAfterCheck
-          ? 'Подтверждённого улучшения не требуется.'
-          : 'Попробовать фактурный трикотаж под пиджак при прохладной погоде, сохранив текущие брюки.',
-        anchorLookIds: beforeLookId ? [beforeLookId] : [],
-      }),
+      text: JSON.stringify(verdictPayload),
       promptTokens: 2400,
       cachedTokens: 1600,
       completionTokens: 260,

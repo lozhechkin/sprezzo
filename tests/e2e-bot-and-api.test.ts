@@ -69,7 +69,7 @@ describe('E2E Telegram Bot + Mini App Worker Flow', () => {
       message: { message_id: 1, from: { id: 42 }, chat: { id: 42 }, text: '/start' },
     });
     expect((await rStart.json()).action).toBe('start');
-    expect(sentMessages[0]!.text).toContain('Критика 2.0');
+    expect(sentMessages[0]!.text).toContain('EXIF/GPS вырезаются');
 
     const rConsent = await postWebhook({
       update_id: 1001,

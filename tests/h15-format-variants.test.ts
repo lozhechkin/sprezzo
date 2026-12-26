@@ -60,15 +60,20 @@ describe('H-15 Iterative Stylist Response Format Exploration', () => {
     const conciseRu = formatCritiqueForTelegram(SAMPLE_VERDICT, { newlyAdded: ['JCKT-001: Пиджак'] }, 'ru', BEFORE_LOOK, 'concise');
     const lines = conciseRu.split('\n');
     expect(lines[0]).toContain('7/10 → 8/10 (+1)');
-    expect(lines[1]).toContain('Проба: Попробуй заменить дерби');
+    expect(lines[1]).toContain('Что попробовать: Попробуй заменить дерби');
     expect(conciseRu).toContain(SAMPLE_VERDICT.comparison);
+    expect(conciseRu).not.toContain('(high)');
+    expect(conciseRu).not.toContain('[hypothesis]');
+    expect(conciseRu).not.toContain('JCKT-001');
+    expect(conciseRu).not.toContain('SHOE-001');
 
     const visualEn = formatCritiqueForTelegram(SAMPLE_VERDICT, { matchedExisting: ['SHOE-001: Loafers'] }, 'en', BEFORE_LOOK, 'visual_cue');
     expect(visualEn).toContain('📊 Score: 8/10');
     expect(visualEn).toContain('✅ What works:');
-    expect(visualEn).toContain('🎯 Constraint');
+    expect(visualEn).toContain('🎯 What to improve:');
     expect(visualEn).toContain('✨ Try next:');
-    expect(visualEn).toContain('SHOE-001: Loafers');
+    expect(visualEn).toContain('Loafers');
+    expect(visualEn).not.toContain('SHOE-001');
   });
 
   it('wires H15_FORMAT_EXPERIMENT in Telegram bot and logs formatVariant telemetry', async () => {

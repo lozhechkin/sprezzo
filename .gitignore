@@ -9,3 +9,4 @@ apps/landing/wrangler.toml
 *.local.toml
 coverage/
 .DS_Store
+tests/e2e/artifacts/
