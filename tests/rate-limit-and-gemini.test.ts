@@ -350,7 +350,7 @@ describe('Discovery Cycle #4: Hourly Rate Limit, Gemini Provider, Failover, /sty
       tg,
     });
     expect(styleDef.action).toBe('style_shown_default');
-    expect(sent[1]).toContain('Критика 2.0');
+    expect(sent[1]).toContain('базовый');
 
     // Accept legal consent before updating style via LLM
     await handleTelegramUpdate({

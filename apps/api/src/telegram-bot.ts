@@ -15,6 +15,7 @@ import {
 } from '@sprezzo/domain';
 import {
   assignStylistFormatVariant,
+  doesCritiqueMatchLocale,
   formatCritiqueForTelegram,
   isCritiqueFormatVariant,
   type CritiqueFormatVariant,
@@ -143,6 +144,41 @@ function buildInviteDeepLink(botUsername: string | undefined, code: string): str
   return `https://t.me/${clean}?start=${encodeURIComponent(code)}`;
 }
 
+export function detectNaturalLanguageSwitch(text: string): Locale | null {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length > 80 || trimmed.startsWith('/')) return null;
+  if (
+    /^(?:(?:переключи(?:сь)?|перейди|говори|отвечай|пиши|смени(?:\s+язык)?|поменяй(?:\s+язык)?|давай|можно|пожалуйста)\s+)*(?:по-?русски|на\s+русск(?:ий|ом)(?:\s+язык(?:е)?)?|русский(?:\s+язык)?)\s*[.!?]*$/i.test(
+      trimmed
+    ) ||
+    /(?:switch|change|speak|reply|write|talk)\s+(?:to\s+|in\s+)?russian\b/i.test(trimmed) ||
+    /(?:auf\s+russisch|sprich\s+russisch)/i.test(trimmed)
+  ) {
+    return 'ru';
+  }
+  if (
+    /^(?:(?:switch|change(?:\s+language)?|speak|reply|write|talk|use|please)\s+)*(?:to\s+|in\s+)?english\s*[.!?]*$/i.test(
+      trimmed
+    ) ||
+    /(?:переключи(?:сь)?|перейди|говори|отвечай|пиши|смени(?:\s+язык)?|поменяй(?:\s+язык)?)\s+(?:на\s+английск(?:ий|ом)|по-?английски)/i.test(
+      trimmed
+    ) ||
+    /(?:auf\s+englisch|sprich\s+englisch)/i.test(trimmed)
+  ) {
+    return 'en';
+  }
+  if (
+    /^(?:(?:wechsel(?:e)?|sprich|antworte|schreib(?:e)?|bitte)\s+)*(?:auf\s+)?deutsch\s*[.!?]*$/i.test(trimmed) ||
+    /(?:switch|change|speak|reply|write)\s+(?:to\s+|in\s+)?german\b/i.test(trimmed) ||
+    /(?:переключи(?:сь)?|перейди|говори|отвечай|пиши|смени(?:\s+язык)?|поменяй(?:\s+язык)?)\s+(?:на\s+немецк(?:ий|ом)|по-?немецки)/i.test(
+      trimmed
+    )
+  ) {
+    return 'de';
+  }
+  return null;
+}
+
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MiB
 
 function resolveH15FormatVariant(env: WorkerEnv, tenantHash: string): CritiqueFormatVariant {
@@ -162,6 +198,224 @@ export async function handleTelegramUpdate(params: {
 }): Promise<{ ok: true; action: string }> {
   const { update, env, repo, gateway, media, tg } = params;
   const nowIso = params.nowIso ?? new Date().toISOString();
+
+  async function processOutfitPhoto(photoParams: {
+    chatId: number;
+    tgHash: string;
+    tenant: Awaited<ReturnType<TenantScopedRepo['getOrCreateTenantByHash']>>['tenant'];
+    fileId: string;
+    width: number;
+    height: number;
+    fileSize?: number;
+    caption: string;
+  }): Promise<{ ok: true; action: string }> {
+    const { chatId, tgHash, tenant, fileId, width, height, fileSize, caption } = photoParams;
+    const m = getBotMessages(tenant.locale);
+
+    if (fileSize && fileSize > MAX_PHOTO_BYTES) {
+      await tg.sendMessage(chatId, m.photoTooLarge);
+      return { ok: true, action: 'photo_too_large' };
+    }
+
+    const monthlyCount = await repo.countMonthlyLooks(tenant.tenantId, nowIso.slice(0, 7));
+    if (monthlyCount >= tenant.monthlyLookLimit) {
+      await tg.sendMessage(chatId, m.monthlyLimitReached(tenant.monthlyLookLimit));
+      return { ok: true, action: 'monthly_limit_reached' };
+    }
+
+    const rawBytes = await tg.downloadPhotoBytes(fileId);
+    const cleanBytes = stripJpegExif(rawBytes);
+    const sha = await sha256Hex(cleanBytes);
+
+    // SHA-256 Idempotency dedup ($0 on repeat upload), ONLY when cached critique matches user's current locale!
+    const duplicate = await repo.findPhotoBySha256(tenant.tenantId, sha);
+    if (duplicate) {
+      const existingLook = await repo.getLook(tenant.tenantId, duplicate.lookId);
+      if (existingLook && doesCritiqueMatchLocale(existingLook.review, tenant.locale)) {
+        const dedupVariant = resolveH15FormatVariant(env, tgHash);
+        await tg.sendMessage(
+          chatId,
+          `${m.dedupNotice}\n\n${formatCritiqueForTelegram(existingLook.review, [], tenant.locale, null, dedupVariant)}`
+        );
+        return { ok: true, action: 'photo_dedup_hit' };
+      }
+    }
+
+    // Hard per-user anti-abuse check BEFORE consuming hourly bucket or uploading to R2
+    try {
+      await gateway.assertUserWithinHardLimits(tgHash, nowIso);
+    } catch (err) {
+      if (err instanceof UserQuotaExceededError) {
+        await repo.recordProductEvent({
+          tenantHash: tgHash,
+          eventName: 'user_quota_exceeded',
+          featureFlags: { metric: err.metric, current: err.current, limit: err.limit },
+          nowIso,
+        });
+        await tg.sendMessage(chatId, m.userQuotaExceeded(err.metric));
+        return { ok: true, action: 'user_quota_exceeded' };
+      }
+      throw err;
+    }
+
+    // Hourly anti-abuse rate limit (default 5 photos/hour)
+    const hourlyLimit = Math.max(1, Number(env.HOURLY_PHOTO_LIMIT ?? 5));
+    const { bucketKey, expiresAtIso } = buildHourlyPhotoBucket(nowIso);
+    const rate = await repo.checkAndConsumeRateLimit({
+      tenantId: tenant.tenantId,
+      bucketKey,
+      limit: hourlyLimit,
+      expiresAtIso,
+    });
+    if (!rate.allowed) {
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'rate_limit_hit',
+        featureFlags: { bucket: 'hourly_photo', limit: rate.limit, currentCount: rate.currentCount },
+        nowIso,
+      });
+      await tg.sendMessage(chatId, m.hourlyRateLimited(rate.limit));
+      return { ok: true, action: 'hourly_rate_limit_reached' };
+    }
+
+    const r2Key = `tenants/${tenant.tenantId}/photos/${sha.slice(0, 24)}.jpg`;
+    await media.put(r2Key, cleanBytes, { httpMetadata: { contentType: 'image/jpeg' } });
+
+    const [wardrobe, recentLooks, overlay, beforeLook] = await Promise.all([
+      repo.listWardrobe(tenant.tenantId),
+      repo.listLooks(tenant.tenantId, 5),
+      repo.getStyleOverlay(tenant.tenantId),
+      repo.consumePendingFollowUpLook(tenant.tenantId, nowIso),
+    ]);
+    const effectiveOccasion = caption.trim() || beforeLook?.occasion || '';
+
+    const sessionId = `ses_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    try {
+      const analysis = await gateway.analyzeMorningSelfie({
+        tenantHash: tgHash,
+        sessionId,
+        imageBase64Jpeg: bytesToBase64(cleanBytes),
+        occasion: effectiveOccasion,
+        wardrobe,
+        recentLooks,
+        overlay: overlay?.compiledRules ?? null,
+        locale: tenant.locale,
+        beforeLook,
+        nowIso,
+      });
+
+      const saved = await repo.saveLookWithPhotoAndItems({
+        tenantId: tenant.tenantId,
+        occasion: effectiveOccasion,
+        verdict: analysis.verdict,
+        promptVersion: analysis.promptVersion,
+        overlayVersion: overlay?.version ?? 0,
+        photo: { r2Key, sha256: sha, width, height },
+        detectedGarments: analysis.detectedGarments,
+        nowIso,
+      });
+
+      const formatVariant = resolveH15FormatVariant(env, tgHash);
+
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'first_feedback_or_look_completed',
+        promptVersion: analysis.promptVersion,
+        featureFlags: {
+          locale: tenant.locale,
+          formatVariant,
+          lookId: saved.look.lookId,
+          ...(beforeLook ? { afterCheckOf: beforeLook.lookId } : {}),
+        },
+        nowIso,
+      });
+
+      if (beforeLook) {
+        const scoreDelta =
+          beforeLook.score !== null && analysis.verdict.score !== null
+            ? analysis.verdict.score - beforeLook.score
+            : null;
+        await repo.recordProductEvent({
+          tenantHash: tgHash,
+          eventName: 'after_check_completed',
+          promptVersion: analysis.promptVersion,
+          featureFlags: {
+            beforeLookId: beforeLook.lookId,
+            afterLookId: saved.look.lookId,
+            beforeScore: beforeLook.score,
+            afterScore: analysis.verdict.score,
+            scoreDelta,
+            locale: tenant.locale,
+            formatVariant,
+          },
+          nowIso,
+        });
+      }
+
+      const unconfirmed = saved.items.filter((i) => !i.confirmedByUser);
+      const inlineKeyboard: Array<Array<{ text: string; callback_data?: string; web_app?: { url: string } }>> = unconfirmed
+        .slice(0, 4)
+        .map((item) => [
+          { text: m.confirmItemBtn(item.code, item.title), callback_data: `confirm:${item.itemId}` },
+        ]);
+      if (beforeLook) {
+        inlineKeyboard.push([
+          { text: m.improvedBtn, callback_data: `fb:improved:${saved.look.lookId}` },
+          { text: m.sameBtn, callback_data: `fb:same:${saved.look.lookId}` },
+        ]);
+      }
+      inlineKeyboard.push([{ text: m.afterCheckBtn, callback_data: `followup:${saved.look.lookId}` }]);
+      inlineKeyboard.push([
+        { text: m.usefulBtn, callback_data: `fb:useful:${saved.look.lookId}` },
+        { text: m.wrongFactBtn, callback_data: `fb:wrong:${saved.look.lookId}` },
+      ]);
+      if (env.MINIAPP_URL) {
+        inlineKeyboard.push([{ text: m.openWardrobeBtn, web_app: { url: env.MINIAPP_URL } }]);
+      }
+
+      const privacyReceipt = recentLooks.length === 0 ? m.privacyReceipt : '';
+      const newlyAdded = saved.items
+        .filter((i) => !i.confirmedByUser && i.wearCount <= 1)
+        .map((i) => i.title);
+      const matchedExisting = saved.items
+        .filter((i) => i.confirmedByUser || i.wearCount > 1)
+        .map((i) => i.title);
+      const replyText =
+        formatCritiqueForTelegram(analysis.verdict, { newlyAdded, matchedExisting }, tenant.locale, beforeLook, formatVariant) +
+        privacyReceipt;
+      await tg.sendMessage(chatId, replyText, inlineKeyboard.length > 0 ? { inline_keyboard: inlineKeyboard } : undefined);
+      return { ok: true, action: beforeLook ? 'look_after_check_analyzed' : 'look_analyzed' };
+    } catch (err) {
+      if (err instanceof BudgetKillSwitchError) {
+        await tg.sendMessage(chatId, m.budgetKillSwitch);
+        return { ok: true, action: 'budget_kill_switch' };
+      }
+      if (err instanceof UserQuotaExceededError) {
+        await repo.recordProductEvent({
+          tenantHash: tgHash,
+          eventName: 'user_quota_exceeded',
+          featureFlags: { metric: err.metric, current: err.current, limit: err.limit },
+          nowIso,
+        });
+        await tg.sendMessage(chatId, m.userQuotaExceeded(err.metric));
+        return { ok: true, action: 'user_quota_exceeded' };
+      }
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      const safeMsg = rawMsg
+        .replace(/sk-[A-Za-z0-9_-]+/g, '[REDACTED]')
+        .replace(/AIza[A-Za-z0-9_-]+/g, '[REDACTED]')
+        .slice(0, 220);
+      console.error('PHOTO_FLOW_ERROR', safeMsg);
+      await repo.recordProductEvent({
+        tenantHash: tgHash,
+        eventName: 'photo_error',
+        featureFlags: { error: safeMsg },
+        nowIso,
+      });
+      await tg.sendMessage(chatId, m.photoError(safeMsg.slice(0, 140)));
+      return { ok: true, action: 'photo_error' };
+    }
+  }
 
   // 1) Handle inline button callbacks (confirmations, feedback, language, legal consent, invites)
   if (update.callback_query?.data) {
@@ -199,6 +453,21 @@ export async function handleTelegramUpdate(params: {
         nowIso,
       });
       await tg.answerCallbackQuery(update.callback_query.id, m.okAck);
+      const pendingPhoto = cbChatId ? await repo.consumePendingConsentPhoto(tenant.tenantId, nowIso) : null;
+      if (cbChatId && pendingPhoto) {
+        await tg.sendMessage(cbChatId, m.consentAcceptedAnalyzing);
+        await processOutfitPhoto({
+          chatId: cbChatId,
+          tgHash,
+          tenant,
+          fileId: pendingPhoto.fileId,
+          width: pendingPhoto.width,
+          height: pendingPhoto.height,
+          fileSize: pendingPhoto.fileSize,
+          caption: pendingPhoto.caption,
+        });
+        return { ok: true, action: 'legal_consent_accepted_and_analyzed' };
+      }
       if (cbChatId) {
         await tg.sendMessage(cbChatId, m.consentAccepted);
       }
@@ -514,6 +783,21 @@ export async function handleTelegramUpdate(params: {
       featureFlags: { version: LEGAL_VERSION, locale: tenant.locale },
       nowIso,
     });
+    const pendingPhoto = await repo.consumePendingConsentPhoto(tenant.tenantId, nowIso);
+    if (pendingPhoto) {
+      await tg.sendMessage(chatId, m.consentAcceptedAnalyzing);
+      await processOutfitPhoto({
+        chatId,
+        tgHash,
+        tenant,
+        fileId: pendingPhoto.fileId,
+        width: pendingPhoto.width,
+        height: pendingPhoto.height,
+        fileSize: pendingPhoto.fileSize,
+        caption: pendingPhoto.caption,
+      });
+      return { ok: true, action: 'legal_consent_accepted_and_analyzed' };
+    }
     await tg.sendMessage(chatId, m.consentAccepted);
     return { ok: true, action: 'legal_consent_accepted' };
   }
@@ -776,218 +1060,47 @@ export async function handleTelegramUpdate(params: {
       return { ok: true, action: 'invite_required' };
     }
 
+    const bestPhoto = msg.photo[msg.photo.length - 1]!;
     if (env.REQUIRE_LEGAL_CONSENT !== 'false' && !repo.hasAcceptedLegal(tenant)) {
+      await repo.setPendingConsentPhoto(
+        tenant.tenantId,
+        {
+          fileId: bestPhoto.file_id,
+          width: bestPhoto.width,
+          height: bestPhoto.height,
+          fileSize: bestPhoto.file_size,
+          caption: (msg.caption ?? '').trim(),
+        },
+        nowIso
+      );
       await tg.sendMessage(chatId, m.consentRequired, buildLegalKeyboard(tenant.locale, false));
       return { ok: true, action: 'consent_required' };
     }
 
-    const bestPhoto = msg.photo[msg.photo.length - 1]!;
-    if (bestPhoto.file_size && bestPhoto.file_size > MAX_PHOTO_BYTES) {
-      await tg.sendMessage(chatId, m.photoTooLarge);
-      return { ok: true, action: 'photo_too_large' };
-    }
-
-    const monthlyCount = await repo.countMonthlyLooks(tenant.tenantId, nowIso.slice(0, 7));
-    if (monthlyCount >= tenant.monthlyLookLimit) {
-      await tg.sendMessage(chatId, m.monthlyLimitReached(tenant.monthlyLookLimit));
-      return { ok: true, action: 'monthly_limit_reached' };
-    }
-
-    const rawBytes = await tg.downloadPhotoBytes(bestPhoto.file_id);
-    const cleanBytes = stripJpegExif(rawBytes);
-    const sha = await sha256Hex(cleanBytes);
-
-    // SHA-256 Idempotency dedup ($0 on repeat upload, never burns hourly/monthly quota!)
-    const duplicate = await repo.findPhotoBySha256(tenant.tenantId, sha);
-    if (duplicate) {
-      const existingLook = await repo.getLook(tenant.tenantId, duplicate.lookId);
-      if (existingLook) {
-        const dedupVariant = resolveH15FormatVariant(env, tgHash);
-        await tg.sendMessage(
-          chatId,
-          `${m.dedupNotice}\n\n${formatCritiqueForTelegram(existingLook.review, [], tenant.locale, null, dedupVariant)}`
-        );
-        return { ok: true, action: 'photo_dedup_hit' };
-      }
-    }
-
-    // Hard per-user anti-abuse check BEFORE consuming hourly bucket or uploading to R2
-    try {
-      await gateway.assertUserWithinHardLimits(tgHash, nowIso);
-    } catch (err) {
-      if (err instanceof UserQuotaExceededError) {
-        await repo.recordProductEvent({
-          tenantHash: tgHash,
-          eventName: 'user_quota_exceeded',
-          featureFlags: { metric: err.metric, current: err.current, limit: err.limit },
-          nowIso,
-        });
-        await tg.sendMessage(chatId, m.userQuotaExceeded(err.metric));
-        return { ok: true, action: 'user_quota_exceeded' };
-      }
-      throw err;
-    }
-
-    // Hourly anti-abuse rate limit (default 5 photos/hour)
-    const hourlyLimit = Math.max(1, Number(env.HOURLY_PHOTO_LIMIT ?? 5));
-    const { bucketKey, expiresAtIso } = buildHourlyPhotoBucket(nowIso);
-    const rate = await repo.checkAndConsumeRateLimit({
-      tenantId: tenant.tenantId,
-      bucketKey,
-      limit: hourlyLimit,
-      expiresAtIso,
+    return processOutfitPhoto({
+      chatId,
+      tgHash,
+      tenant,
+      fileId: bestPhoto.file_id,
+      width: bestPhoto.width,
+      height: bestPhoto.height,
+      fileSize: bestPhoto.file_size,
+      caption: (msg.caption ?? '').trim(),
     });
-    if (!rate.allowed) {
-      await repo.recordProductEvent({
-        tenantHash: tgHash,
-        eventName: 'rate_limit_hit',
-        featureFlags: { bucket: 'hourly_photo', limit: rate.limit, currentCount: rate.currentCount },
-        nowIso,
-      });
-      await tg.sendMessage(chatId, m.hourlyRateLimited(rate.limit));
-      return { ok: true, action: 'hourly_rate_limit_reached' };
-    }
+  }
 
-    const r2Key = `tenants/${tenant.tenantId}/photos/${sha.slice(0, 24)}.jpg`;
-    await media.put(r2Key, cleanBytes, { httpMetadata: { contentType: 'image/jpeg' } });
-
-    const [wardrobe, recentLooks, overlay, beforeLook] = await Promise.all([
-      repo.listWardrobe(tenant.tenantId),
-      repo.listLooks(tenant.tenantId, 5),
-      repo.getStyleOverlay(tenant.tenantId),
-      repo.consumePendingFollowUpLook(tenant.tenantId, nowIso),
-    ]);
-    const effectiveOccasion = (msg.caption ?? '').trim() || beforeLook?.occasion || '';
-
-    const sessionId = `ses_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
-    try {
-      const analysis = await gateway.analyzeMorningSelfie({
-        tenantHash: tgHash,
-        sessionId,
-        imageBase64Jpeg: bytesToBase64(cleanBytes),
-        occasion: effectiveOccasion,
-        wardrobe,
-        recentLooks,
-        overlay: overlay?.compiledRules ?? null,
-        locale: tenant.locale,
-        beforeLook,
-        nowIso,
-      });
-
-      const saved = await repo.saveLookWithPhotoAndItems({
-        tenantId: tenant.tenantId,
-        occasion: effectiveOccasion,
-        verdict: analysis.verdict,
-        promptVersion: analysis.promptVersion,
-        overlayVersion: overlay?.version ?? 0,
-        photo: { r2Key, sha256: sha, width: bestPhoto.width, height: bestPhoto.height },
-        detectedGarments: analysis.detectedGarments,
-        nowIso,
-      });
-
-      const formatVariant = resolveH15FormatVariant(env, tgHash);
-
-      await repo.recordProductEvent({
-        tenantHash: tgHash,
-        eventName: 'first_feedback_or_look_completed',
-        promptVersion: analysis.promptVersion,
-        featureFlags: {
-          locale: tenant.locale,
-          formatVariant,
-          lookId: saved.look.lookId,
-          ...(beforeLook ? { afterCheckOf: beforeLook.lookId } : {}),
-        },
-        nowIso,
-      });
-
-      if (beforeLook) {
-        const scoreDelta =
-          beforeLook.score !== null && analysis.verdict.score !== null
-            ? analysis.verdict.score - beforeLook.score
-            : null;
-        await repo.recordProductEvent({
-          tenantHash: tgHash,
-          eventName: 'after_check_completed',
-          promptVersion: analysis.promptVersion,
-          featureFlags: {
-            beforeLookId: beforeLook.lookId,
-            afterLookId: saved.look.lookId,
-            beforeScore: beforeLook.score,
-            afterScore: analysis.verdict.score,
-            scoreDelta,
-            locale: tenant.locale,
-            formatVariant,
-          },
-          nowIso,
-        });
-      }
-
-      const unconfirmed = saved.items.filter((i) => !i.confirmedByUser);
-      const inlineKeyboard: Array<Array<{ text: string; callback_data?: string; web_app?: { url: string } }>> = unconfirmed
-        .slice(0, 4)
-        .map((item) => [
-          { text: m.confirmItemBtn(item.code, item.title), callback_data: `confirm:${item.itemId}` },
-        ]);
-      if (beforeLook) {
-        inlineKeyboard.push([
-          { text: m.improvedBtn, callback_data: `fb:improved:${saved.look.lookId}` },
-          { text: m.sameBtn, callback_data: `fb:same:${saved.look.lookId}` },
-        ]);
-      }
-      inlineKeyboard.push([{ text: m.afterCheckBtn, callback_data: `followup:${saved.look.lookId}` }]);
-      inlineKeyboard.push([
-        { text: m.usefulBtn, callback_data: `fb:useful:${saved.look.lookId}` },
-        { text: m.wrongFactBtn, callback_data: `fb:wrong:${saved.look.lookId}` },
-      ]);
-      if (env.MINIAPP_URL) {
-        inlineKeyboard.push([{ text: m.openWardrobeBtn, web_app: { url: env.MINIAPP_URL } }]);
-      }
-
-      const privacyReceipt = recentLooks.length === 0 ? m.privacyReceipt : '';
-      const newlyAdded = saved.items
-        .filter((i) => !i.confirmedByUser && i.wearCount <= 1)
-        .map((i) => `${i.code}: ${i.title}`);
-      const matchedExisting = saved.items
-        .filter((i) => i.confirmedByUser || i.wearCount > 1)
-        .map((i) => `${i.code}: ${i.title}`);
-      const replyText =
-        formatCritiqueForTelegram(analysis.verdict, { newlyAdded, matchedExisting }, tenant.locale, beforeLook, formatVariant) +
-        privacyReceipt;
-      await tg.sendMessage(chatId, replyText, inlineKeyboard.length > 0 ? { inline_keyboard: inlineKeyboard } : undefined);
-      return { ok: true, action: beforeLook ? 'look_after_check_analyzed' : 'look_analyzed' };
-    } catch (err) {
-      if (err instanceof BudgetKillSwitchError) {
-        await tg.sendMessage(chatId, m.budgetKillSwitch);
-        return { ok: true, action: 'budget_kill_switch' };
-      }
-      if (err instanceof UserQuotaExceededError) {
-        await repo.recordProductEvent({
-          tenantHash: tgHash,
-          eventName: 'user_quota_exceeded',
-          featureFlags: { metric: err.metric, current: err.current, limit: err.limit },
-          nowIso,
-        });
-        await tg.sendMessage(chatId, m.userQuotaExceeded(err.metric));
-        return { ok: true, action: 'user_quota_exceeded' };
-      }
-      const rawMsg = err instanceof Error ? err.message : String(err);
-      const safeMsg = rawMsg
-        .replace(/sk-[A-Za-z0-9_-]+/g, '[REDACTED]')
-        .replace(/AIza[A-Za-z0-9_-]+/g, '[REDACTED]')
-        .slice(0, 220);
-      console.error('PHOTO_FLOW_ERROR', safeMsg);
-      await repo.recordProductEvent({
-        tenantHash: tgHash,
-        eventName: 'photo_error',
-        featureFlags: { error: safeMsg },
-        nowIso,
-      });
-      await tg.sendMessage(chatId, m.photoError(safeMsg.slice(0, 140)));
-      return { ok: true, action: 'photo_error' };
+  // 6) Natural-language language switch (BEFORE style overlay so "Переключи на русский" never corrupts style!)
+  if (text.length > 0 && !text.startsWith('/')) {
+    const requestedLocale = detectNaturalLanguageSwitch(text);
+    if (requestedLocale) {
+      await repo.setTenantLocale(tenant.tenantId, requestedLocale, true);
+      const nextMsg = getBotMessages(requestedLocale);
+      await tg.sendMessage(chatId, nextMsg.langUpdated);
+      return { ok: true, action: 'locale_updated' };
     }
   }
 
-  // 6) Natural-language style & tone customization (Layer 2 user_style_overlay)
+  // 7) Natural-language style & tone customization (Layer 2 user_style_overlay)
   if (text.length > 0 && !text.startsWith('/')) {
     if (env.INVITE_ONLY_MODE === 'true' && !tenant.inviteCodeUsed && !isAdminTelegramUser(msg.from.id, env)) {
       await tg.sendMessage(chatId, m.inviteRequired);

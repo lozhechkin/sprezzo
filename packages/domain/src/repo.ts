@@ -927,6 +927,84 @@ export class TenantScopedRepo {
     return this.getLook(tenantId, lookId);
   }
 
+  /**
+   * Stores a pending outfit photo when a new user uploads a photo before accepting legal consent.
+   * Automatically consumed & analyzed right after tapping "Accept EULA & Privacy" (zero DB migration).
+   */
+  async setPendingConsentPhoto(
+    tenantId: string,
+    payload: { fileId: string; width: number; height: number; fileSize?: number; caption: string },
+    nowIso = new Date().toISOString(),
+    ttlMinutes = 60
+  ): Promise<void> {
+    const expiresAtIso = new Date(Date.parse(nowIso) + Math.max(1, ttlMinutes) * 60_000).toISOString();
+    const compact = JSON.stringify({
+      f: payload.fileId,
+      w: payload.width,
+      h: payload.height,
+      ...(payload.fileSize ? { s: payload.fileSize } : {}),
+      c: payload.caption.slice(0, 200),
+    });
+    await this.db
+      .prepare("DELETE FROM rate_limits WHERE tenant_id = ? AND bucket_key LIKE 'pending_photo:%'")
+      .bind(tenantId)
+      .run();
+    await this.db
+      .prepare(
+        `INSERT INTO rate_limits (tenant_id, bucket_key, count, expires_at)
+         VALUES (?, ?, 1, ?)
+         ON CONFLICT(tenant_id, bucket_key) DO UPDATE SET
+           count = 1,
+           expires_at = excluded.expires_at`
+      )
+      .bind(tenantId, `pending_photo:${compact}`, expiresAtIso)
+      .run();
+  }
+
+  async consumePendingConsentPhoto(
+    tenantId: string,
+    nowIso = new Date().toISOString()
+  ): Promise<{ fileId: string; width: number; height: number; fileSize?: number; caption: string } | null> {
+    const row = await this.db
+      .prepare(
+        "SELECT bucket_key, expires_at FROM rate_limits WHERE tenant_id = ? AND bucket_key LIKE 'pending_photo:%' ORDER BY expires_at DESC LIMIT 1"
+      )
+      .bind(tenantId)
+      .first<Record<string, unknown>>();
+    if (!row) return null;
+
+    await this.db
+      .prepare("DELETE FROM rate_limits WHERE tenant_id = ? AND bucket_key LIKE 'pending_photo:%'")
+      .bind(tenantId)
+      .run();
+
+    const expiresMs = Date.parse(String(row.expires_at ?? ''));
+    const nowMs = Date.parse(nowIso);
+    if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) return null;
+
+    const key = String(row.bucket_key ?? '');
+    if (!key.startsWith('pending_photo:')) return null;
+    try {
+      const parsed = JSON.parse(key.slice('pending_photo:'.length)) as {
+        f?: string;
+        w?: number;
+        h?: number;
+        s?: number;
+        c?: string;
+      };
+      if (!parsed.f) return null;
+      return {
+        fileId: parsed.f,
+        width: Number(parsed.w ?? 0),
+        height: Number(parsed.h ?? 0),
+        ...(parsed.s ? { fileSize: Number(parsed.s) } : {}),
+        caption: String(parsed.c ?? ''),
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async saveLookWithPhotoAndItems(params: {
     tenantId: string;
     occasion: string;

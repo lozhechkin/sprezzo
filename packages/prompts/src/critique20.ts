@@ -7,7 +7,7 @@ export const LAYER_1_CRITIQUE_2_0 = [
   '1. status + score (integer 1..10 ONLY when status="complete"; MUST be null for status="insufficient-evidence" or "mixed-variants") + confidence (high|medium|low) + comparison: ONLY compare against past looks explicitly listed in "Recent past looks". If "Recent past looks" is empty or says "(no past looks yet)", NEVER invent or mention any previous looks or past scores — state explicitly that this is the first cold-start baseline.',
   '2. whatWorks: the main strength (proportions, color harmony, texture balance, or silhouette character) in 1-2 sharp sentences.',
   '3. mainConstraint: { kind: "fact"|"hypothesis"|"taste"|"missing-data", text: "..." } — explain concretely WHY one element weakens the outfit, or state clearly if no meaningful constraint is found.',
-  '4. actionableProbe: ONE concrete, low-friction try/swap using items from the user\'s existing wardrobe (reference item codes if available), preserving weather/comfort — or "Подтверждённого улучшения не требуется" (Russian) / "No verified improvement needed" (English) / "Keine bestätigte Verbesserung erforderlich" (German).',
+  '4. actionableProbe: ONE concrete, low-friction try/swap using items from "AVAILABLE CLOSET ITEMS FOR SWAPS ONLY" (describe items naturally by name and color; NEVER output internal codes like SHOE-001, JCKT-001, PANT-001; NEVER suggest swapping an already-worn garment for the same or visually identical garment of the same color/category), preserving weather/comfort — or "Подтверждённого улучшения не требуется" (Russian) / "No verified improvement needed" (English) / "Keine bestätigte Verbesserung erforderlich" (German).',
   '',
   'REQUIRED JSON SCHEMA:',
   '{"status":"complete|insufficient-evidence|mixed-variants","score":8,"confidence":"high|medium|low","comparison":"...","whatWorks":"...","mainConstraint":{"kind":"fact|hypothesis|taste|missing-data","text":"..."},"actionableProbe":"...","anchorLookIds":["look_..."]}',
@@ -15,7 +15,8 @@ export const LAYER_1_CRITIQUE_2_0 = [
 
 export const LAYER_1_GARMENT_EXTRACTION = [
   'TASK: Detect worn garments visible on the person in this outfit photo (ignore background clutter or hanging items).',
-  'Match each visible item against the user\'s existing wardrobe list when confident (set matchedItemId), otherwise set matchedItemId=null.',
+  'Match each visible item against the user\'s existing wardrobe list ONLY when BOTH category AND exact garment type/silhouette clearly match (set matchedItemId), otherwise set matchedItemId=null.',
+  'STRICT ANTI-HALLUCINATION: NEVER match knitwear (zip sweater, cardigan, pullover, hoodie) to a structured jacket or blazer; NEVER invent a blazer/jacket that is not visibly worn.',
   'Categories allowed: outerwear | jacket | knit | top | bottom | dress | shoes | accessory.',
   'Return strictly valid JSON:',
   '{"garments":[{"category":"jacket","title":"...","color":"...","fabric":"...","matchedItemId":null,"confidence":0.85,"bbox":[0.1,0.15,0.9,0.6]}]}',
@@ -49,6 +50,7 @@ export function buildCritiqueUserContext(params: {
   recentLooks: LookRecord[];
   locale?: Locale;
   beforeLook?: LookRecord | null;
+  excludeWornItemIds?: string[];
 }): string {
   const lang = detectCritiqueLanguage(params.occasion, params.locale);
   const langDirective =
@@ -58,13 +60,15 @@ export function buildCritiqueUserContext(params: {
         ? 'REQUIRED OUTPUT LANGUAGE: GERMAN ONLY (schreibe alle JSON-Textfelder strikt auf Deutsch, kein Kyrillisch).'
         : 'REQUIRED OUTPUT LANGUAGE: RUSSIAN ONLY (пиши все текстовые поля JSON строго на русском языке).';
 
+  const excluded = new Set((params.excludeWornItemIds ?? []).filter(Boolean));
+  const swapCandidates = params.wardrobe.filter((w) => !excluded.has(w.itemId));
   const wardrobeLines =
-    params.wardrobe.length > 0
-      ? params.wardrobe
+    swapCandidates.length > 0
+      ? swapCandidates
           .slice(0, 60)
-          .map((w) => `- ${w.code} (${w.itemId}): ${w.title} | ${w.color} | ${w.fabric} [worn ${w.wearCount}x]`)
+          .map((w) => `- ${w.title} (${w.category}) | ${w.color} | ${w.fabric} [worn ${w.wearCount}x]`)
           .join('\n')
-      : '(empty closet — first selfie onboarding)';
+      : '(no other swap items in closet yet — suggest general styling adjustment)';
 
   const anchorLines =
     params.recentLooks.length > 0
@@ -166,10 +170,10 @@ const TELEGRAM_LABELS: Record<
     score: 'Оценка',
     status: 'Статус',
     whatWorks: 'Что работает',
-    constraint: 'Ограничение',
-    probe: 'Проба',
+    constraint: 'Что улучшить',
+    probe: 'Что попробовать',
     matched: 'Узнано из твоего шкафа:',
-    added: 'Добавлено в гардероб с фото (подтверди в 1 тап кнопками ниже):',
+    added: 'Добавлено в гардероб с фото (подтверди в 1 тап ниже):',
     afterCheckHeader: (before, after) => {
       if (before !== null && after !== null) {
         const diff = after - before;
@@ -183,7 +187,7 @@ const TELEGRAM_LABELS: Record<
     score: 'Score',
     status: 'Status',
     whatWorks: 'What works',
-    constraint: 'Constraint',
+    constraint: 'What to improve',
     probe: 'Try next',
     matched: 'Matched from your closet:',
     added: 'Added to your closet from this photo (confirm in 1 tap below):',
@@ -200,7 +204,7 @@ const TELEGRAM_LABELS: Record<
     score: 'Bewertung',
     status: 'Status',
     whatWorks: 'Was funktioniert',
-    constraint: 'Einschränkung',
+    constraint: 'Was verbessern',
     probe: 'Nächster Versuch',
     matched: 'Aus deinem Kleiderschrank erkannt:',
     added: 'Neu zur Garderobe hinzugefügt (mit 1 Tipp unten bestätigen):',
@@ -214,6 +218,32 @@ const TELEGRAM_LABELS: Record<
     },
   },
 };
+
+/**
+ * Checks whether a cached CritiqueVerdict matches the user's current locale so SHA-256 dedup
+ * never serves a mixed-language reply (e.g. Russian labels wrapping an English critique).
+ */
+export function doesCritiqueMatchLocale(verdict: CritiqueVerdict, locale: Locale): boolean {
+  const sample = `${verdict.whatWorks} ${verdict.mainConstraint.text} ${verdict.actionableProbe}`.trim();
+  if (!sample) return true;
+  const hasCyrillic = /[А-Яа-яЁё]/.test(sample);
+  if (locale === 'ru') return hasCyrillic;
+  if (hasCyrillic) return false;
+  if (locale === 'de') {
+    const looksGerman = /[ÄÖÜäöüß]|\b(und|der|die|das|mit|für|ein|eine|nicht|oder|sehr|noch|etwas|wirkt|passt|Schuhe|Hose|Jacke|Hemd|Farbe)\b/i.test(sample);
+    const looksEnglish = /\b(the|with|and|your|this|that|looks|outfit|swap|boots|shirt|jacket|trousers|blazer|closet|slightly|more)\b/i.test(sample);
+    if (looksEnglish && !looksGerman) return false;
+  }
+  return true;
+}
+
+function stripInternalItemCodePrefix(label: string): string {
+  return label.replace(/^[A-Z]{3,5}-\d{3,4}:\s*/, '').trim();
+}
+
+function stripInternalCodesFromText(text: string): string {
+  return text.replace(/\s*\([A-Z]{3,5}-\d{3,4}\)/g, '').trim();
+}
 
 export type CritiqueFormatVariant = 'structured' | 'concise' | 'visual_cue';
 
@@ -249,48 +279,70 @@ export function formatCritiqueForTelegram(
   variant: CritiqueFormatVariant = 'structured'
 ): string {
   const lbl = TELEGRAM_LABELS[locale] ?? TELEGRAM_LABELS.ru;
+  const statusHuman =
+    verdict.status === 'insufficient-evidence'
+      ? locale === 'en'
+        ? 'Need a clearer photo'
+        : locale === 'de'
+          ? 'Klareres Foto nötig'
+          : 'Нужен более чёткий кадр'
+      : verdict.status === 'mixed-variants'
+        ? locale === 'en'
+          ? 'Multiple options in frame'
+          : locale === 'de'
+            ? 'Mehrere Varianten im Bild'
+            : 'Несколько вариантов на фото'
+        : verdict.status;
+
+  const cleanComparison = stripInternalCodesFromText(verdict.comparison);
+  const cleanWhatWorks = stripInternalCodesFromText(verdict.whatWorks);
+  const cleanConstraint = stripInternalCodesFromText(verdict.mainConstraint.text);
+  const cleanProbe = stripInternalCodesFromText(verdict.actionableProbe);
+
   const headline =
     verdict.status === 'complete'
-      ? `${lbl.score}: ${verdict.score}/10 (${verdict.confidence}) — ${verdict.comparison}`
-      : `${lbl.status}: ${verdict.status} (${verdict.confidence}) — ${verdict.comparison}`;
+      ? `${lbl.score}: ${verdict.score}/10 — ${cleanComparison}`
+      : `${lbl.status}: ${statusHuman} — ${cleanComparison}`;
 
   const beforeHeader = beforeLook ? [lbl.afterCheckHeader(beforeLook.score, verdict.score)] : [];
   let bodyLines: string[];
 
   if (variant === 'concise') {
     const scoreBit =
-      verdict.status === 'complete'
-        ? `${lbl.score}: ${verdict.score}/10 (${verdict.confidence})`
-        : `${lbl.status}: ${verdict.status} (${verdict.confidence})`;
+      verdict.status === 'complete' ? `${lbl.score}: ${verdict.score}/10` : `${lbl.status}: ${statusHuman}`;
     const showComparison = Boolean(beforeLook) || verdict.status !== 'complete';
     bodyLines = [
       ...beforeHeader,
-      `${scoreBit} · ${lbl.probe}: ${verdict.actionableProbe}`,
-      ...(showComparison ? [verdict.comparison] : []),
-      `${lbl.whatWorks}: ${verdict.whatWorks}`,
-      `${lbl.constraint} [${verdict.mainConstraint.kind}]: ${verdict.mainConstraint.text}`,
+      `${scoreBit} · ${lbl.probe}: ${cleanProbe}`,
+      ...(showComparison ? [cleanComparison] : []),
+      `${lbl.whatWorks}: ${cleanWhatWorks}`,
+      `${lbl.constraint}: ${cleanConstraint}`,
     ];
   } else if (variant === 'visual_cue') {
     bodyLines = [
       ...beforeHeader,
       `📊 ${headline}`,
-      `✅ ${lbl.whatWorks}: ${verdict.whatWorks}`,
-      `🎯 ${lbl.constraint} [${verdict.mainConstraint.kind}]: ${verdict.mainConstraint.text}`,
-      `✨ ${lbl.probe}: ${verdict.actionableProbe}`,
+      `✅ ${lbl.whatWorks}: ${cleanWhatWorks}`,
+      `🎯 ${lbl.constraint}: ${cleanConstraint}`,
+      `✨ ${lbl.probe}: ${cleanProbe}`,
     ];
   } else {
     bodyLines = [
       ...beforeHeader,
       headline,
-      `${lbl.whatWorks}: ${verdict.whatWorks}`,
-      `${lbl.constraint} [${verdict.mainConstraint.kind}]: ${verdict.mainConstraint.text}`,
-      `${lbl.probe}: ${verdict.actionableProbe}`,
+      `${lbl.whatWorks}: ${cleanWhatWorks}`,
+      `${lbl.constraint}: ${cleanConstraint}`,
+      `${lbl.probe}: ${cleanProbe}`,
     ];
   }
 
   const lines = [...bodyLines];
-  const newlyAdded = Array.isArray(itemsSummary) ? itemsSummary : (itemsSummary.newlyAdded ?? []);
-  const matchedExisting = Array.isArray(itemsSummary) ? [] : (itemsSummary.matchedExisting ?? []);
+  const newlyAdded = (Array.isArray(itemsSummary) ? itemsSummary : (itemsSummary.newlyAdded ?? [])).map(
+    stripInternalItemCodePrefix
+  );
+  const matchedExisting = (Array.isArray(itemsSummary) ? [] : (itemsSummary.matchedExisting ?? [])).map(
+    stripInternalItemCodePrefix
+  );
 
   if (matchedExisting.length > 0) {
     lines.push('', lbl.matched, ...matchedExisting.map((s) => `• ${s}`));

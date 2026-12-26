@@ -112,7 +112,7 @@ describe('Autonomous Discovery Cycle #1: Evals, Tier 0 Capsule & Privacy Receipt
       tg,
       nowIso: '2026-12-16T08:01:00Z',
     });
-    expect(sent[1]).toContain('Privacy receipt: EXIF/GPS вырезан');
+    expect(sent[1]).toContain('EXIF/GPS вырезан');
     const costAfterPhoto = await repo.getMtdRealApiSpendUsd('2026-12');
 
     // 3. /outfit and /capsule use Tier 0 ($0 API cost!)

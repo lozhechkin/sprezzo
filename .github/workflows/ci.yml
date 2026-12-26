@@ -40,6 +40,9 @@ jobs:
       - name: Playwright E2E suite (desktop + mobile)
         run: python tests/e2e/playwright_step6_e2e.py
 
+      - name: Telegram Bot Emulator UX hygiene & mobile chat render check
+        run: python scripts/tg-bot-emulator.py --transcript tests/e2e/artifacts/bot-transcript.json --screenshot tests/e2e/artifacts/bot-chat-mobile.png
+
       - name: Secret scan (gitleaks)
         uses: gitleaks/gitleaks-action@v2
         env:
