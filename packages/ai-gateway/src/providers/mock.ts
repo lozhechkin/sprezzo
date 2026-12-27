@@ -41,6 +41,25 @@ export class MockModelProvider implements ModelProvider {
       };
     }
 
+    if (req.systemPrompt.includes('ANSWER A FOLLOW-UP OUTFIT QUESTION')) {
+      const isEnQ = req.userText.includes('REQUIRED OUTPUT LANGUAGE: ENGLISH ONLY');
+      const isDeQ = req.userText.includes('REQUIRED OUTPUT LANGUAGE: GERMAN ONLY');
+      const answer = isEnQ
+        ? 'For this outfit, dark brown suede loafers or sleek minimal leather boots will keep the line cleaner than chunky utility footwear. Match the belt tone loosely and send a photo after the swap if you want a Before → After check.'
+        : isDeQ
+          ? 'Dunkelbraune Wildleder-Loafer oder schlichte Lederboots wirken hier ruhiger als grobe Schuhe. Sende gern ein Foto nach dem Wechsel für einen Vorher-Nachher-Vergleich.'
+          : 'К этому образу лучше подойдут тёмно-коричневые замшевые лоферы или лаконичные кожаные ботинки без массивной подошвы — так низ будет выглядеть собраннее. Если переобуешься, пришли фото для сравнения «До → После».';
+      return {
+        provider: this.name,
+        model: req.model,
+        text: answer,
+        promptTokens: 420,
+        cachedTokens: 0,
+        completionTokens: 85,
+        latencyMs: Math.max(1, Date.now() - start),
+      };
+    }
+
     if (req.systemPrompt.includes('StyleOverlayRules')) {
       const lower = req.userText.toLowerCase();
       const tone = lower.includes('смягч') ? 'gentle' : lower.includes('жёст') || lower.includes('жест') ? 'strict' : 'custom';

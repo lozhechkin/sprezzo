@@ -10,7 +10,9 @@ import type {
 } from '@sprezzo/domain';
 import {
   buildCritiqueUserContext,
+  buildFollowUpUserContext,
   composeCritiqueSystemPrompt,
+  composeFollowUpSystemPrompt,
   heuristicParseOverlayInstruction,
   LAYER_1_GARMENT_EXTRACTION,
   mergeOverlayRules,
@@ -342,6 +344,77 @@ export class ProductAIGateway {
         rules: heuristicParseOverlayInstruction(params.currentRules, params.instruction),
         realCostUsd: 0,
       };
+    }
+  }
+
+  /**
+   * Answers a concise follow-up question about the user's latest outfit using Tier 1 LLM.
+   * Respects budget kill-switch and per-user hard quotas; returns null on transient errors
+   * so the bot can gracefully fall back to a guided message.
+   */
+  async answerOutfitQuestion(params: {
+    tenantHash: string;
+    sessionId: string;
+    question: string;
+    lastLook: LookRecord | null;
+    wardrobe: WardrobeItem[];
+    overlay: StyleOverlayRules | null;
+    locale?: Locale;
+    nowIso?: string;
+  }): Promise<{ answer: string; realCostUsd: number } | null> {
+    const nowIso = params.nowIso ?? new Date().toISOString();
+    const circuit = await this.getCircuitState(nowIso);
+    if (!circuit.allowApiCall) {
+      return null;
+    }
+
+    await this.assertUserWithinHardLimits(params.tenantHash, nowIso);
+
+    try {
+      const res = await this.provider.invoke({
+        tier: 'tier1',
+        model: this.models.tier1Model,
+        systemPrompt: composeFollowUpSystemPrompt(params.overlay),
+        userText: buildFollowUpUserContext({
+          question: params.question,
+          lastLook: params.lastLook,
+          wardrobe: params.wardrobe,
+          locale: params.locale,
+        }),
+        maxOutputTokens: 280,
+      });
+      const cost = computeRealCashCostUsd({
+        model: res.model,
+        promptTokens: res.promptTokens,
+        cachedTokens: res.cachedTokens,
+        completionTokens: res.completionTokens,
+      });
+      await this.repo.recordUsage({
+        eventId: `use_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`,
+        tenantHash: params.tenantHash,
+        sessionId: params.sessionId,
+        operation: 'followup_qa',
+        tier: 'tier1',
+        provider: res.provider,
+        model: res.model,
+        promptTokens: res.promptTokens,
+        cachedTokens: res.cachedTokens,
+        completionTokens: res.completionTokens,
+        realCashCostUsd: cost,
+        latencyMs: res.latencyMs,
+        createdAt: nowIso,
+      });
+      const cleaned = res.text
+        .replace(/```[a-z]*|```/gi, '')
+        .replace(/\s*\([A-Z]{3,5}-\d{3,4}\)/g, '')
+        .trim();
+      if (!cleaned) return null;
+      return { answer: cleaned.slice(0, 1200), realCostUsd: cost };
+    } catch (err) {
+      if (err instanceof UserQuotaExceededError || err instanceof BudgetKillSwitchError) {
+        throw err;
+      }
+      return null;
     }
   }
 }

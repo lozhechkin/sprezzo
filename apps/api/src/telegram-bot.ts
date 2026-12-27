@@ -1260,8 +1260,53 @@ export async function handleTelegramUpdate(params: {
     }
 
     if (intent === 'question') {
-      const recent = await repo.listLooks(tenant.tenantId, 1);
+      const [wardrobe, recent, overlay] = await Promise.all([
+        repo.listWardrobe(tenant.tenantId),
+        repo.listLooks(tenant.tenantId, 1),
+        repo.getStyleOverlay(tenant.tenantId),
+      ]);
       const lastLook = recent[0] ?? null;
+      if (lastLook || wardrobe.length > 0) {
+        const sessionId = `qa_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+        try {
+          const qa = await gateway.answerOutfitQuestion({
+            tenantHash: tgHash,
+            sessionId,
+            question: text,
+            lastLook,
+            wardrobe,
+            overlay: overlay?.compiledRules ?? null,
+            locale: tenant.locale,
+            nowIso,
+          });
+          if (qa) {
+            await repo.recordProductEvent({
+              tenantHash: tgHash,
+              eventName: 'followup_question_answered',
+              featureFlags: { locale: tenant.locale, hasLastLook: Boolean(lastLook) },
+              nowIso,
+            });
+            await tg.sendMessage(
+              chatId,
+              qa.answer,
+              buildNextStepKeyboard(tenant.locale, env.MINIAPP_URL, lastLook?.lookId)
+            );
+            return { ok: true, action: 'question_answered' };
+          }
+        } catch (err) {
+          if (err instanceof UserQuotaExceededError) {
+            await repo.recordProductEvent({
+              tenantHash: tgHash,
+              eventName: 'user_quota_exceeded',
+              featureFlags: { metric: err.metric, current: err.current, limit: err.limit },
+              nowIso,
+            });
+            await tg.sendMessage(chatId, m.userQuotaExceeded(err.metric));
+            return { ok: true, action: 'user_quota_exceeded' };
+          }
+          // Fall through cleanly to deterministic fallback
+        }
+      }
       await tg.sendMessage(
         chatId,
         m.questionFallback(Boolean(lastLook), lastLook?.review.actionableProbe ?? null),
