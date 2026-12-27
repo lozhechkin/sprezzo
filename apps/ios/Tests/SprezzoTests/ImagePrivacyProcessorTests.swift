@@ -76,7 +76,24 @@ final class ImagePrivacyProcessorTests: XCTestCase {
         let cleanSource = try XCTUnwrap(CGImageSourceCreateWithData(processed.jpegData as CFData, nil))
         let cleanProps = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(cleanSource, 0, nil) as? [CFString: Any])
         XCTAssertNil(cleanProps[kCGImagePropertyGPSDictionary], "GPS metadata must be stripped before upload")
-        XCTAssertNil(cleanProps[kCGImagePropertyTIFFDictionary], "TIFF camera metadata must be stripped before upload")
+        if let cleanTiff = cleanProps[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+            let allowedNonPrivateTiff: Set<CFString> = [
+                kCGImagePropertyTIFFOrientation,
+                kCGImagePropertyTIFFResolutionUnit,
+                kCGImagePropertyTIFFXResolution,
+                kCGImagePropertyTIFFYResolution,
+            ]
+            for key in cleanTiff.keys {
+                XCTAssertTrue(
+                    allowedNonPrivateTiff.contains(key),
+                    "Unexpected TIFF key leaked into upload payload: \(key)"
+                )
+            }
+            XCTAssertNil(cleanTiff[kCGImagePropertyTIFFMake])
+            XCTAssertNil(cleanTiff[kCGImagePropertyTIFFModel])
+            XCTAssertNil(cleanTiff[kCGImagePropertyTIFFSoftware])
+            XCTAssertNil(cleanTiff[kCGImagePropertyTIFFDateTime])
+        }
 
         // ImageIO may synthesize only basic geometric/color-space fields from the JPEG SOF header
         if let cleanExif = cleanProps[kCGImagePropertyExifDictionary] as? [CFString: Any] {

@@ -112,9 +112,9 @@ struct ArchiveScanView: View {
                         selectedRange = preset
                     } label: {
                         Text(preset.labelRu)
-                            .font(.footnote.weight(.medium))
+                            .font(.footnote.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: SprezzoTheme.minTouchTarget)
-                            .foregroundStyle(isSelected ? SprezzoTheme.surface : SprezzoTheme.ink)
+                            .foregroundStyle(isSelected ? Color.white : SprezzoTheme.ink)
                             .background(isSelected ? SprezzoTheme.ink : SprezzoTheme.surface)
                             .overlay(
                                 RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
