@@ -78,9 +78,8 @@ describe('Autonomous Discovery Cycle #1: Evals, Tier 0 Capsule & Privacy Receipt
       tg,
       nowIso: '2026-12-16T08:00:00Z',
     });
-    expect(sent[0]).toContain('EXIF/GPS вырезаются');
-    expect(sent[0]).toContain('/outfit');
-    expect(sent[0]).toContain('/capsule');
+    expect(sent[0]).toContain('EXIF/GPS удаляются');
+    expect(sent[0]).toContain('/help');
 
     // Accept legal consent before first analysis
     await handleTelegramUpdate({
@@ -112,7 +111,7 @@ describe('Autonomous Discovery Cycle #1: Evals, Tier 0 Capsule & Privacy Receipt
       tg,
       nowIso: '2026-12-16T08:01:00Z',
     });
-    expect(sent[1]).toContain('EXIF/GPS вырезан');
+    expect(sent[1]).toContain('очищено от EXIF/GPS');
     const costAfterPhoto = await repo.getMtdRealApiSpendUsd('2026-12');
 
     // 3. /outfit and /capsule use Tier 0 ($0 API cost!)

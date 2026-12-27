@@ -5,6 +5,7 @@ import { TenantScopedRepo, type WardrobeItem } from '@sprezzo/domain';
 import { buildCritiqueUserContext, doesCritiqueMatchLocale } from '@sprezzo/prompts';
 import { MockModelProvider, ProductAIGateway } from '@sprezzo/ai-gateway';
 import {
+  classifyFreeTextIntent,
   detectNaturalLanguageSwitch,
   handleTelegramUpdate,
   type TelegramClient,
@@ -89,6 +90,72 @@ describe('Owner Screenshot Regressions (2026-12-26) + Telegram Emulator Transcri
     expect(detectNaturalLanguageSwitch('Auf Deutsch bitte')).toBe('de');
     expect(detectNaturalLanguageSwitch('смягчи тон, говори бережнее')).toBeNull();
     expect(detectNaturalLanguageSwitch('мой ориентир — sprezzatura')).toBeNull();
+
+    expect(classifyFreeTextIntent('What shoes would work better here?')).toBe('question');
+    expect(classifyFreeTextIntent('Привет! Что надеть сегодня?')).toBe('outfit_request');
+    expect(classifyFreeTextIntent('Привет')).toBe('greeting');
+    expect(classifyFreeTextIntent('смягчи тон, говори бережнее')).toBe('style_instruction');
+    expect(classifyFreeTextIntent('мой ориентир — sprezzatura')).toBe('style_instruction');
+  });
+
+  it('guides free-form questions and outfit requests without corrupting style preferences', async () => {
+    const db = createSqliteD1();
+    const repo = new TenantScopedRepo(db);
+    const gateway = new ProductAIGateway(new MockModelProvider(), repo);
+    const media = createInMemoryR2();
+    const env = makeEnv(db, media);
+    const replies: Array<{ text: string; replyMarkup?: unknown }> = [];
+    const tg: TelegramClient = {
+      async sendMessage(_chatId, text, replyMarkup) {
+        replies.push({ text, replyMarkup });
+      },
+      async answerCallbackQuery() {},
+      async downloadPhotoBytes() {
+        return new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 0x22, 0x33, 0xff, 0xd9]);
+      },
+    };
+
+    await handleTelegramUpdate({
+      update: { update_id: 1, message: { message_id: 1, from: { id: 8001, language_code: 'en' }, chat: { id: 8001 }, text: '/start' } },
+      env, repo, gateway, media, tg, nowIso: '2026-12-27T04:00:00Z',
+    });
+    const startReply = replies[replies.length - 1]!;
+    expect(startReply.text).not.toContain('($0)');
+    expect(startReply.text).not.toContain('/capsule');
+
+    await handleTelegramUpdate({
+      update: { update_id: 2, callback_query: { id: 'c1', from: { id: 8001, language_code: 'en' }, message: { chat: { id: 8001 }, message_id: 2 }, data: 'consent:accept' } },
+      env, repo, gateway, media, tg, nowIso: '2026-12-27T04:00:10Z',
+    });
+    await handleTelegramUpdate({
+      update: { update_id: 3, message: { message_id: 3, from: { id: 8001, language_code: 'en' }, chat: { id: 8001 }, photo: [{ file_id: 'p1', width: 900, height: 1200, file_size: 1200 }], caption: 'office' } },
+      env, repo, gateway, media, tg, nowIso: '2026-12-27T04:00:20Z',
+    });
+
+    const qRes = await handleTelegramUpdate({
+      update: { update_id: 4, message: { message_id: 4, from: { id: 8001, language_code: 'en' }, chat: { id: 8001 }, text: 'What shoes would work better here?' } },
+      env, repo, gateway, media, tg, nowIso: '2026-12-27T04:01:00Z',
+    });
+    expect(qRes.action).toBe('question_guided');
+    expect(replies[replies.length - 1]!.text).toContain('didn’t change your style preferences');
+    expect(replies[replies.length - 1]!.replyMarkup).toBeDefined();
+
+    const lRes = await handleTelegramUpdate({
+      update: { update_id: 5, message: { message_id: 5, from: { id: 8001, language_code: 'en' }, chat: { id: 8001 }, text: 'Переключи на русский' } },
+      env, repo, gateway, media, tg, nowIso: '2026-12-27T04:02:00Z',
+    });
+    expect(lRes.action).toBe('locale_updated');
+    expect(replies[replies.length - 1]!.replyMarkup).toBeDefined();
+
+    const oRes = await handleTelegramUpdate({
+      update: { update_id: 6, message: { message_id: 6, from: { id: 8001, language_code: 'ru' }, chat: { id: 8001 }, text: 'Привет! Что надеть сегодня?' } },
+      env, repo, gateway, media, tg, nowIso: '2026-12-28T08:00:00Z',
+    });
+    expect(oRes.action).toBe('outfit_suggested');
+    expect(replies[replies.length - 1]!.replyMarkup).toBeDefined();
+
+    const tenantRow = await db.prepare('SELECT tenant_id FROM tenants LIMIT 1').first<{ tenant_id: string }>();
+    expect(await repo.getStyleOverlay(tenantRow!.tenant_id)).toBeNull();
   });
 
   it('detects mixed-language cached critiques so SHA-256 dedup re-evaluates after a locale switch', () => {
@@ -208,7 +275,7 @@ describe('Owner Screenshot Regressions (2026-12-26) + Telegram Emulator Transcri
     });
     expect(r3.action).toBe('locale_updated');
     const langReply = botReplies[botReplies.length - 1]!.text;
-    expect(langReply).toContain('Русский');
+    expect(langReply).toContain('на русском');
     expect(langReply).not.toContain('Style overlay');
 
     const tenantRow = await db.prepare('SELECT tenant_id FROM tenants LIMIT 1').first<{ tenant_id: string }>();

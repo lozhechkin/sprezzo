@@ -109,7 +109,7 @@ describe('RU/EN/DE i18n, Referral Invite Graph, Legal Consent Gate, Admin Bans &
       tg,
     });
     expect(langRes.action).toBe('locale_updated');
-    expect(sent[1]!.text).toContain('Language switched to English');
+    expect(sent[1]!.text).toContain('in English');
 
     await handleTelegramUpdate({
       update: {
