@@ -51,6 +51,10 @@ Minimal additions required for non-Telegram clients:
 1. **Pre-upload EXIF/GPS strip:** SwiftUI client re-encodes JPEG via `ImageIO` without metadata before sending any bytes.
 2. **Optional On-Device Face Blur (`Vision` `VNDetectFaceRectanglesRequest`):** Performed strictly on the iPhone CPU/Neural Engine prior to upload — the raw face never leaves the device.
 3. **Zero biometrics, 1-tap Delete Account:** Wired directly to `DELETE /api/me/account`.
+4. **On-Device Photo Archive Outfit Finder (`PhotoArchiveScanner.swift` + `ArchiveScanView.swift`):**
+   - Scans recent Apple Photos (`30d` / `90d` / `6m` / `1y`, supporting `.authorized` and `.limited` access) strictly on-device via `PHImageManager` fast local thumbnails (`isNetworkAccessAllowed = false`) + Apple Vision (`VNDetectHumanRectanglesRequest` + `VNDetectHumanBodyPoseRequest`).
+   - Filters out screenshots, portraits, and crowds; keeps solo full-body (`full_body`) and 3/4 (`three_quarter`) outfit shots and deduplicates rapid mirror-selfie bursts within a 3-minute window.
+   - Zero photos leave the iPhone during scanning. Only user-checked candidates are fetched at full resolution, sanitized by `ImagePrivacyProcessor` (EXIF/GPS strip + optional Vision face blur), and sent to `POST /api/me/looks/analyze` with `importMode: "archive"` and date-only `capturedDate` (`YYYY-MM-DD`).
 
 ---
 

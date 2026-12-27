@@ -113,6 +113,32 @@ function getMobileSessionSecret(env: WorkerEnv): string {
   return (env.MOBILE_SESSION_SECRET ?? env.MEDIA_SIGNING_SECRET ?? '').trim();
 }
 
+function parseCapturedDate(
+  raw: unknown,
+  nowIso: string
+): { ok: true; value: string | null } | { ok: false } {
+  if (raw === undefined || raw === null || raw === '') return { ok: true, value: null };
+  if (typeof raw !== 'string') return { ok: false };
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: null };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return { ok: false };
+  const ms = Date.parse(`${trimmed}T00:00:00Z`);
+  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== trimmed) {
+    return { ok: false };
+  }
+  const nowMs = Date.parse(nowIso);
+  const maxFutureMs = nowMs + 24 * 3600_000;
+  const maxPastMs = nowMs - 10 * 366 * 24 * 3600_000;
+  if (ms > maxFutureMs || ms < maxPastMs) return { ok: false };
+  return { ok: true, value: trimmed };
+}
+
+function formatArchiveDefaultOccasion(locale: string, capturedDate: string | null): string {
+  if (locale === 'ru') return capturedDate ? `архив · ${capturedDate}` : 'архив фото';
+  if (locale === 'de') return capturedDate ? `Archiv · ${capturedDate}` : 'Fotoarchiv';
+  return capturedDate ? `archive · ${capturedDate}` : 'photo archive';
+}
+
 export interface AppDependencies {
   repo: TenantScopedRepo;
   gateway: ProductAIGateway;
@@ -553,6 +579,8 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
       imageBase64Jpeg?: string;
       occasion?: string;
       beforeLookId?: string | null;
+      importMode?: 'live' | 'archive';
+      capturedDate?: string | null;
       width?: number;
       height?: number;
     };
@@ -561,6 +589,14 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     } catch {
       return c.json({ error: 'invalid_json' }, 400);
     }
+
+    const importMode = body.importMode === 'archive' ? 'archive' : 'live';
+    const nowIso = new Date().toISOString();
+    const parsedCapturedDate = parseCapturedDate(body.capturedDate, nowIso);
+    if (!parsedCapturedDate.ok) {
+      return c.json({ error: 'invalid_captured_date' }, 400);
+    }
+    const capturedDate = parsedCapturedDate.value;
 
     const rawBase64 = typeof body.imageBase64Jpeg === 'string' ? body.imageBase64Jpeg : '';
     const rawBytes = decodeBase64Jpeg(rawBase64);
@@ -583,7 +619,6 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
       }
     }
 
-    const nowIso = new Date().toISOString();
     const monthlyCount = await ctx.deps.repo.countMonthlyLooks(ctx.tenant.tenantId, nowIso.slice(0, 7));
     if (monthlyCount >= ctx.tenant.monthlyLookLimit) {
       return c.json({ error: 'monthly_limit_reached', limit: ctx.tenant.monthlyLookLimit }, 429);
@@ -607,6 +642,9 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
           items: [],
           dedupHit: true,
           beforeLookId: null,
+          importMode,
+          capturedDate,
+          remainingHourlyQuota: null,
         });
       }
     }
@@ -656,7 +694,11 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
       ctx.deps.repo.listLooks(ctx.tenant.tenantId, 5),
       ctx.deps.repo.getStyleOverlay(ctx.tenant.tenantId),
     ]);
-    const effectiveOccasion = (typeof body.occasion === 'string' ? body.occasion.trim().slice(0, 200) : '') || beforeLook?.occasion || '';
+    const rawOccasion = typeof body.occasion === 'string' ? body.occasion.trim().slice(0, 200) : '';
+    const effectiveOccasion =
+      rawOccasion ||
+      beforeLook?.occasion ||
+      (importMode === 'archive' ? formatArchiveDefaultOccasion(ctx.tenant.locale, capturedDate) : '');
     const width =
       typeof body.width === 'number' && Number.isFinite(body.width) && body.width > 0
         ? Math.min(10000, Math.floor(body.width))
@@ -698,12 +740,30 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
         promptVersion: analysis.promptVersion,
         featureFlags: {
           source: ctx.authSource,
+          importMode,
+          ...(capturedDate ? { capturedDate } : {}),
           locale: ctx.tenant.locale,
           lookId: saved.look.lookId,
           ...(beforeLook ? { afterCheckOf: beforeLook.lookId } : {}),
         },
         nowIso,
       });
+
+      if (importMode === 'archive') {
+        await ctx.deps.repo.recordProductEvent({
+          tenantHash: ctx.tgHash,
+          eventName: 'archive_look_imported',
+          promptVersion: analysis.promptVersion,
+          featureFlags: {
+            source: ctx.authSource,
+            locale: ctx.tenant.locale,
+            lookId: saved.look.lookId,
+            capturedDate,
+            detectedItemCount: saved.items.length,
+          },
+          nowIso,
+        });
+      }
 
       if (beforeLook) {
         const scoreDelta =
@@ -734,6 +794,9 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
           items: saved.items,
           dedupHit: false,
           beforeLookId: beforeLook?.lookId ?? null,
+          importMode,
+          capturedDate,
+          remainingHourlyQuota: Math.max(0, rate.limit - rate.currentCount),
         },
         201
       );
