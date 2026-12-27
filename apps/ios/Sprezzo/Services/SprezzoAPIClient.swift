@@ -5,6 +5,10 @@ enum SprezzoAPIError: Error, Equatable {
     case serverError(statusCode: Int, code: String)
 }
 
+private struct APIErrorBody: Decodable {
+    let error: String?
+}
+
 /// Async/await client for the Sprezzo Cloudflare Worker API (Bearer spz1.* session auth).
 final class SprezzoAPIClient {
     private let baseURL: URL
@@ -21,6 +25,21 @@ final class SprezzoAPIClient {
 
     func health() async throws -> HealthResponse {
         try await request(path: "/health", method: "GET")
+    }
+
+    func fullMediaURL(for relativeOrAbsolutePath: String) -> URL? {
+        if let direct = URL(string: relativeOrAbsolutePath), direct.scheme != nil {
+            return direct
+        }
+        return URL(string: relativeOrAbsolutePath, relativeTo: baseURL)?.absoluteURL
+    }
+
+    func fetchProfile() async throws -> UserProfileResponse {
+        try await request(path: "/api/me/profile", method: "GET")
+    }
+
+    func deleteAccount() async throws -> DeleteAccountResponse {
+        try await request(path: "/api/me/account", method: "DELETE")
     }
 
     func signInWithApple(identityToken: String, locale: String? = nil) async throws -> AuthSessionResponse {
@@ -118,8 +137,7 @@ final class SprezzoAPIClient {
             throw SprezzoAPIError.invalidResponse
         }
         guard (200...299).contains(http.statusCode) else {
-            struct ErrBody: Decodable { let error: String? }
-            let errCode = (try? JSONDecoder().decode(ErrBody.self, from: data).error) ?? "http_\(http.statusCode)"
+            let errCode = (try? JSONDecoder().decode(APIErrorBody.self, from: data).error) ?? "http_\(http.statusCode)"
             throw SprezzoAPIError.serverError(statusCode: http.statusCode, code: errCode)
         }
         return try JSONDecoder().decode(T.self, from: data)

@@ -104,3 +104,19 @@ struct HealthResponse: Codable {
     let ok: Bool
     let service: String
 }
+
+struct UserProfileResponse: Codable, Equatable {
+    let locale: String
+    let localeExplicit: Bool
+    let plan: String
+    let inviteQuota: Int
+    let inviteCodeUsed: String?
+    let legalVersionRequired: String
+    let legalAccepted: Bool
+    let legalAcceptedAt: String?
+}
+
+struct DeleteAccountResponse: Codable, Equatable {
+    let ok: Bool
+    let deletedPhotos: Int
+}
