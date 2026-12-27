@@ -179,6 +179,76 @@ export function detectNaturalLanguageSwitch(text: string): Locale | null {
   return null;
 }
 
+export type FreeTextIntent = 'outfit_request' | 'greeting' | 'question' | 'style_instruction' | 'unknown';
+
+/**
+ * Classifies free-form user messages so greetings, questions, and outfit requests
+ * NEVER accidentally overwrite long-term style preferences (Cold-Start UX Gate).
+ */
+export function classifyFreeTextIntent(text: string): FreeTextIntent {
+  const trimmed = text.trim();
+  if (!trimmed) return 'unknown';
+
+  // Explicit outfit / what-to-wear request
+  if (
+    /(?:что\s+(?:мне\s+)?надеть|подбери\s+образ|собери\s+образ|образ\s+на\s+сегодня|образ\s+на\s+завтра|what\s+(?:should|can)\s+i\s+wear|pick\s+an?\s+outfit|suggest\s+an?\s+outfit|outfit\s+for\s+today|was\s+soll\s+ich\s+anziehen|outfit\s+für\s+heute)/i.test(
+      trimmed
+    )
+  ) {
+    return 'outfit_request';
+  }
+
+  // Pure greeting
+  if (
+    /^(?:привет|здравствуй(?:те)?|добрый\s+(?:день|утро|вечер)|доброе\s+утро|хай|салют|hi|hello|hey|good\s+(?:morning|afternoon|evening)|hallo|moin|guten\s+(?:tag|morgen|abend))[!.,\s]*$/i.test(
+      trimmed
+    )
+  ) {
+    return 'greeting';
+  }
+
+  // Explicit tone / style preference update (ONLY these touch user_style_overlay)
+  if (
+    /(?:смягч|мягче|бережне|жёстч|жестч|строж|критичн|пожестче|помягче|ориентир|эстетик|минимализм|sprezzatura|олд\s*мани|old\s*money|90-?[ехx]|стиль\s+(?:более|чуть|менее|—|-)|тон\s+(?:более|чуть|менее|—|-)|(?:всегда|пожалуйста)\s+(?:будь|пиши|отвечай)|soften|gentler|stricter|harsher|softer|target\s+aesthetic|more\s+critical|less\s+strict|be\s+(?:more|less)\s+(?:direct|gentle|strict|honest)|always\s+(?:be|focus)|sanfter|freundlicher|strenger|kritischer|stilziel|minimalismus)/i.test(
+      trimmed
+    )
+  ) {
+    return 'style_instruction';
+  }
+
+  // Questions about the outfit or styling
+  if (
+    trimmed.includes('?') ||
+    /^(?:а\s+)?(?:как|какие|какой|какую|почему|зачем|что|где|можно|стоит\s+ли|лучше|what|which|how|why|can\s+i|should\s+i|would|could|wie|welche|welcher|warum|was|soll\s+ich|kann\s+ich)\b/i.test(
+      trimmed
+    )
+  ) {
+    return 'question';
+  }
+
+  return 'unknown';
+}
+
+function buildNextStepKeyboard(
+  locale: Locale,
+  miniAppUrl: string | undefined,
+  lastLookId?: string | null
+) {
+  const m = getBotMessages(locale);
+  const rows: Array<Array<{ text: string; callback_data?: string; web_app?: { url: string } }>> = [];
+  if (lastLookId) {
+    rows.push([{ text: m.afterCheckBtn, callback_data: `followup:${lastLookId}` }]);
+  }
+  rows.push([
+    { text: m.quickOutfitBtn, callback_data: 'action:outfit' },
+    { text: m.quickDigestBtn, callback_data: 'action:digest' },
+  ]);
+  if (miniAppUrl) {
+    rows.push([{ text: m.openWardrobeBtn, web_app: { url: miniAppUrl } }]);
+  }
+  return { inline_keyboard: rows };
+}
+
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MiB
 
 function resolveH15FormatVariant(env: WorkerEnv, tenantHash: string): CritiqueFormatVariant {
@@ -439,9 +509,49 @@ export async function handleTelegramUpdate(params: {
       const nextMsg = getBotMessages(targetLocale);
       await tg.answerCallbackQuery(update.callback_query.id, nextMsg.languageName);
       if (cbChatId) {
-        await tg.sendMessage(cbChatId, nextMsg.langUpdated);
+        const recent = await repo.listLooks(tenant.tenantId, 1);
+        await tg.sendMessage(
+          cbChatId,
+          nextMsg.langUpdated,
+          buildNextStepKeyboard(targetLocale, env.MINIAPP_URL, recent[0]?.lookId)
+        );
       }
       return { ok: true, action: 'locale_updated' };
+    }
+
+    if (data === 'action:outfit') {
+      const wardrobe = await repo.listWardrobe(tenant.tenantId);
+      const plan = suggestDailyOutfits(wardrobe, '', tenant.locale);
+      await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'outfit_requested', nowIso });
+      await tg.answerCallbackQuery(update.callback_query.id, m.okAck);
+      if (cbChatId) {
+        const textOut =
+          plan.options.length === 0
+            ? plan.note
+            : [
+                m.outfitHeader(''),
+                '',
+                ...plan.options.map((opt) => `• ${opt.title}: ${opt.items.map((i) => i.title).join(' + ')}`),
+                '',
+                plan.note,
+              ].join('\n');
+        await tg.sendMessage(cbChatId, textOut, buildNextStepKeyboard(tenant.locale, env.MINIAPP_URL));
+      }
+      return { ok: true, action: 'outfit_suggested' };
+    }
+
+    if (data === 'action:digest') {
+      const [wardrobe, looks] = await Promise.all([
+        repo.listWardrobe(tenant.tenantId),
+        repo.listLooks(tenant.tenantId, 30),
+      ]);
+      const digest = buildWeeklyWardrobeDigest(wardrobe, looks, nowIso, tenant.locale);
+      await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'weekly_digest_viewed', nowIso });
+      await tg.answerCallbackQuery(update.callback_query.id, m.okAck);
+      if (cbChatId) {
+        await tg.sendMessage(cbChatId, digest.summaryText, buildNextStepKeyboard(tenant.locale, env.MINIAPP_URL));
+      }
+      return { ok: true, action: 'digest_sent' };
     }
 
     if (data === 'consent:accept') {
@@ -747,8 +857,7 @@ export async function handleTelegramUpdate(params: {
         { text: m.acceptLegalBtn, callback_data: 'consent:accept' },
         { text: m.legalOverviewBtn, callback_data: 'legal:privacy' },
       ]);
-    }
-    if (env.MINIAPP_URL) {
+    } else if (env.MINIAPP_URL) {
       keyboard.push([{ text: m.openMiniAppBtn, web_app: { url: env.MINIAPP_URL } }]);
     }
     keyboard.push([
@@ -1003,7 +1112,7 @@ export async function handleTelegramUpdate(params: {
     const r = overlay.compiledRules;
     const lines = [
       m.styleCustomHeader(overlay.version),
-      m.styleToneLine(r.tone, r.strictness),
+      m.styleToneLabel(r.tone, r.strictness),
       r.targetAesthetic ? m.styleAestheticLine(r.targetAesthetic) : null,
       r.hardPreferences.length > 0 ? m.styleHardPrefsLine(r.hardPreferences.join('; ')) : null,
       r.customRules.length > 0 ? m.styleCustomRulesLine(r.customRules.slice(-4).join('; ')) : null,
@@ -1089,18 +1198,23 @@ export async function handleTelegramUpdate(params: {
     });
   }
 
-  // 6) Natural-language language switch (BEFORE style overlay so "Переключи на русский" never corrupts style!)
+  // 6) Natural-language language switch (BEFORE free-text intent routing so "Переключи на русский" never corrupts style!)
   if (text.length > 0 && !text.startsWith('/')) {
     const requestedLocale = detectNaturalLanguageSwitch(text);
     if (requestedLocale) {
       await repo.setTenantLocale(tenant.tenantId, requestedLocale, true);
       const nextMsg = getBotMessages(requestedLocale);
-      await tg.sendMessage(chatId, nextMsg.langUpdated);
+      const recent = await repo.listLooks(tenant.tenantId, 1);
+      await tg.sendMessage(
+        chatId,
+        nextMsg.langUpdated,
+        buildNextStepKeyboard(requestedLocale, env.MINIAPP_URL, recent[0]?.lookId)
+      );
       return { ok: true, action: 'locale_updated' };
     }
   }
 
-  // 7) Natural-language style & tone customization (Layer 2 user_style_overlay)
+  // 7) Intent-aware free-text handling (NEVER corrupt style preferences on questions, greetings, or outfit requests!)
   if (text.length > 0 && !text.startsWith('/')) {
     if (env.INVITE_ONLY_MODE === 'true' && !tenant.inviteCodeUsed && !isAdminTelegramUser(msg.from.id, env)) {
       await tg.sendMessage(chatId, m.inviteRequired);
@@ -1109,6 +1223,61 @@ export async function handleTelegramUpdate(params: {
     if (env.REQUIRE_LEGAL_CONSENT !== 'false' && !repo.hasAcceptedLegal(tenant)) {
       await tg.sendMessage(chatId, m.consentRequired, buildLegalKeyboard(tenant.locale, false));
       return { ok: true, action: 'consent_required' };
+    }
+
+    const intent = classifyFreeTextIntent(text);
+
+    if (intent === 'outfit_request') {
+      const wardrobe = await repo.listWardrobe(tenant.tenantId);
+      const plan = suggestDailyOutfits(wardrobe, '', tenant.locale);
+      await repo.recordProductEvent({ tenantHash: tgHash, eventName: 'outfit_requested', nowIso });
+      const recent = await repo.listLooks(tenant.tenantId, 1);
+      const reply =
+        plan.options.length === 0
+          ? plan.note
+          : [
+              m.outfitHeader(''),
+              '',
+              ...plan.options.map((opt) => `• ${opt.title}: ${opt.items.map((i) => i.title).join(' + ')}`),
+              '',
+              plan.note,
+            ].join('\n');
+      await tg.sendMessage(chatId, reply, buildNextStepKeyboard(tenant.locale, env.MINIAPP_URL, recent[0]?.lookId));
+      return { ok: true, action: 'outfit_suggested' };
+    }
+
+    if (intent === 'greeting') {
+      const [wardrobe, recent] = await Promise.all([
+        repo.listWardrobe(tenant.tenantId),
+        repo.listLooks(tenant.tenantId, 1),
+      ]);
+      await tg.sendMessage(
+        chatId,
+        m.greetingReply(wardrobe.length > 0),
+        buildNextStepKeyboard(tenant.locale, env.MINIAPP_URL, recent[0]?.lookId)
+      );
+      return { ok: true, action: 'greeting_sent' };
+    }
+
+    if (intent === 'question') {
+      const recent = await repo.listLooks(tenant.tenantId, 1);
+      const lastLook = recent[0] ?? null;
+      await tg.sendMessage(
+        chatId,
+        m.questionFallback(Boolean(lastLook), lastLook?.review.actionableProbe ?? null),
+        buildNextStepKeyboard(tenant.locale, env.MINIAPP_URL, lastLook?.lookId)
+      );
+      return { ok: true, action: 'question_guided' };
+    }
+
+    if (intent !== 'style_instruction') {
+      const recent = await repo.listLooks(tenant.tenantId, 1);
+      await tg.sendMessage(
+        chatId,
+        m.unrecognizedTextHint,
+        buildNextStepKeyboard(tenant.locale, env.MINIAPP_URL, recent[0]?.lookId)
+      );
+      return { ok: true, action: 'free_text_guided' };
     }
 
     const existing = await repo.getStyleOverlay(tenant.tenantId);
@@ -1128,7 +1297,7 @@ export async function handleTelegramUpdate(params: {
         chatId,
         [
           m.styleUpdatedHeader(savedOverlay.version),
-          m.styleToneLine(savedOverlay.compiledRules.tone, savedOverlay.compiledRules.strictness),
+          m.styleToneLabel(savedOverlay.compiledRules.tone, savedOverlay.compiledRules.strictness),
           savedOverlay.compiledRules.targetAesthetic
             ? m.styleAestheticLine(savedOverlay.compiledRules.targetAesthetic)
             : null,
@@ -1136,7 +1305,8 @@ export async function handleTelegramUpdate(params: {
           m.styleUpdatedFooter,
         ]
           .filter(Boolean)
-          .join('\n')
+          .join('\n'),
+        buildNextStepKeyboard(tenant.locale, env.MINIAPP_URL)
       );
       return { ok: true, action: 'overlay_updated' };
     } catch (err) {

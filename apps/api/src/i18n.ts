@@ -72,6 +72,12 @@ export interface BotMessages {
   budgetKillSwitch: string;
   userQuotaExceeded: (metric: string) => string;
   photoError: (safeMsg: string) => string;
+  quickOutfitBtn: string;
+  quickDigestBtn: string;
+  questionFallback: (hasLastLook: boolean, lastTip: string | null) => string;
+  greetingReply: (hasWardrobe: boolean) => string;
+  unrecognizedTextHint: string;
+  styleToneLabel: (tone: string, strictness: string) => string;
   defaultTripOccasion: string;
 }
 
@@ -154,17 +160,13 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
         'Выбери документ ниже для чтения полного текста или нажми «Принять».',
       ].join('\n'),
     langPrompt: (current) => `Выбери язык интерфейса и разборов (текущий: ${current.toUpperCase()}):`,
-    langUpdated: 'Язык переключён на Русский 🇷🇺. Следующие ответы и разборы будут на русском.',
+    langUpdated: 'Готово — теперь отвечаю и разбираю образы на русском 🇷🇺.',
     startWelcome: [
-      'Привет! Я Sprezzo — честный AI-стилист и пассивный гардероб без анкет.',
+      'Привет! Я Sprezzo — честный разбор образа без анкет и лести.',
       '',
-      'Просто пришли утреннее селфи в полный рост (можно с подписью повода/погоды).',
-      '• Через 15–30 секунд получишь честный разбор образа без лести и конкретную правку.',
-      '• Вещи сами добавятся в твой шкаф — подтвердишь в 1 тап.',
-      '• Хочешь мягче, жёстче или конкретную эстетику («90-е», «sprezzatura»)? Просто напиши мне об этом в чат.',
+      'Пришли фото в полный рост (можно с поводом или погодой) — через 15–30 секунд получишь конкретную правку. Вещи сами попадут в твой шкаф.',
       '',
-      '🔒 Приватность по умолчанию: EXIF/GPS вырезаются до сохранения, без распознавания лиц, /delete_me удаляет всё в 1 клик.',
-      'Команды: /outfit [повод] — образы из шкафа ($0), /capsule [дни повод] — капсула ($0), /digest — дайджест ($0), /style — стиль, /invite — приглашения, /lang — язык (RU/EN/DE), /legal — EULA/приватность, /feedback — написать PO, /help — справка, /export — выгрузка, /delete_me — удаление.',
+      '🔒 EXIF/GPS удаляются до сохранения, без распознавания лиц. Полный список команд — /help.',
     ].join('\n'),
     exportReady: (looks, items) =>
       `Экспорт готов: образов — ${looks}, вещей — ${items}. Полный JSON доступен во вкладке «Данные» в Mini App.`,
@@ -186,15 +188,14 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       '• «мой ориентир — sprezzatura» или «хочу эстетику 90-х»',
       '• «сбрось стиль» (или /style reset) — вернуть базовый режим.',
     ].join('\n'),
-    styleCustomHeader: (version) => `Твои настройки стиля (v${version}):`,
+    styleCustomHeader: () => 'Твои настройки стиля:',
     styleToneLine: (tone, strictness) => `• Тон: ${tone} (строгость: ${strictness})`,
     styleAestheticLine: (aesthetic) => `• Ориентир: ${aesthetic}`,
     styleHardPrefsLine: (prefs) => `• Жёсткие предпочтения: ${prefs}`,
     styleCustomRulesLine: (rules) => `• Свои правила: ${rules}`,
-    styleCustomFooter: 'Напиши новое пожелание текстом в чат, чтобы дополнить настройки, или /style reset для сброса.',
-    styleUpdatedHeader: (version) => `Настройки стиля обновлены (v${version}):`,
-    styleUpdatedFooter:
-      'Следующий разбор автоматически учтёт это правило. Сбросить можно в Mini App или фразой «сбрось стиль».',
+    styleCustomFooter: 'Напиши, как скорректировать тон, или нажми /style reset для сброса.',
+    styleUpdatedHeader: () => 'Обновил настройки стиля:',
+    styleUpdatedFooter: 'Следующий разбор учтёт это пожелание. Сбросить можно фразой «сбрось стиль».',
     helpText: [
       'Sprezzo — справка по командам:',
       '',
@@ -230,8 +231,7 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     dedupNotice: 'Этот кадр уже разобран ранее (повторный вызов AI не тратил лимит):',
     hourlyRateLimited: (limit) =>
       `Сработал защитный лимит: не более ${limit} новых фото в час. Попробуй снова в следующем часе — гардероб, /outfit, /capsule и /digest доступны без ограничений ($0).`,
-    privacyReceipt:
-      '\n\n🔒 Приватность: EXIF/GPS вырезан до сохранения • без распознавания лиц • /delete_me удаляет всё в 1 клик.',
+    privacyReceipt: '\n\n🔒 Фото очищено от EXIF/GPS, без распознавания лиц.',
     budgetKillSwitch:
       'Месячный бюджет AI-разборов бета-стенда временно на паузе (сработал защитный лимит). Твой гардероб и история в Mini App полностью доступны.',
     userQuotaExceeded: (metric) =>
@@ -239,6 +239,32 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     photoError: (safeMsg) =>
       `Не удалось разобрать фото (${safeMsg}). Попробуй ещё раз чуть позже — ошибка зафиксирована в диагностике.`,
     defaultTripOccasion: 'поездка',
+    quickOutfitBtn: '👔 Что надеть сегодня',
+    quickDigestBtn: '📊 Итоги недели',
+    questionFallback: (hasLastLook, lastTip) =>
+      hasLastLook && lastTip
+        ? `По твоему последнему образу я бы начал с этого шага:\n«${lastTip}»\n\nЕсли хочешь проверить замену (например, другую обувь), просто пришли новое фото — сравню «До → После». Настройки стиля я не менял.`
+        : 'Чтобы ответить точно, пришли фото образа в полный рост — разберу его и подскажу конкретную замену. Настройки стиля я не менял.',
+    greetingReply: (hasWardrobe) =>
+      hasWardrobe
+        ? 'Привет! Пришли новое фото образа для разбора или выбери готовый вариант из твоего шкафа кнопкой ниже.'
+        : 'Привет! Пришли фото образа в полный рост — разберу его за 15–30 секунд и начну собирать твой шкаф.',
+    unrecognizedTextHint:
+      'Я сохранил твои настройки стиля без изменений. Пришли фото образа для разбора, нажми кнопку ниже или напиши пожелание к тону (например, «смягчи тон» или «строже»).',
+    styleToneLabel: (tone, strictness) => {
+      const toneMap: Record<string, string> = {
+        gentle: 'бережный',
+        direct: 'прямой',
+        strict: 'строгий',
+        custom: 'персональный',
+      };
+      const strictMap: Record<string, string> = {
+        low: 'мягкая',
+        medium: 'средняя',
+        high: 'высокая',
+      };
+      return `• Тон: ${toneMap[tone] ?? tone} (строгость: ${strictMap[strictness] ?? strictness})`;
+    },
   },
   en: {
     languageName: 'English',
@@ -318,17 +344,13 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
         'Select a document below to read the full text, or tap Accept.',
       ].join('\n'),
     langPrompt: (current) => `Choose your language for bot messages and outfit critiques (current: ${current.toUpperCase()}):`,
-    langUpdated: 'Language switched to English 🇬🇧. All replies and critiques will now be in English.',
+    langUpdated: 'All set — I’ll reply and review your outfits in English 🇬🇧.',
     startWelcome: [
-      'Hi! I am Sprezzo — an honest AI stylist & passive wardrobe with zero questionnaires.',
+      'Hi! I’m Sprezzo — honest outfit feedback with zero questionnaires.',
       '',
-      'Just send a full-length morning mirror selfie (optionally with occasion/weather in the caption).',
-      '• In 15–30 seconds you get a direct, honest outfit review with zero flattery and one concrete tip.',
-      '• Garments are extracted into your passive closet — confirm them in 1 tap.',
-      '• Want a softer tone, stricter critique, or specific aesthetic ("90s", "sprezzatura")? Just tell me in chat.',
+      'Send a full-length photo (optionally with occasion/weather) and get one concrete fix in 15–30 seconds. Your closet builds itself.',
       '',
-      '🔒 Privacy by default: EXIF/GPS stripped before storage, zero facial recognition, /delete_me wipes everything in 1 click.',
-      'Commands: /outfit [occasion] ($0), /capsule [days occasion] ($0), /digest ($0), /style, /invite, /lang (RU/EN/DE), /legal, /feedback, /help, /export, /delete_me.',
+      '🔒 EXIF/GPS stripped before saving, no face recognition. Full command list — /help.',
     ].join('\n'),
     exportReady: (looks, items) =>
       `Export ready: ${looks} looks, ${items} garments. Download the full JSON in the "Data" tab of the Mini App.`,
@@ -350,15 +372,14 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       '• "target aesthetic: sprezzatura" or "90s minimalism"',
       '• /style reset — return to default mode.',
     ].join('\n'),
-    styleCustomHeader: (version) => `Your style preferences (v${version}):`,
+    styleCustomHeader: () => 'Your style preferences:',
     styleToneLine: (tone, strictness) => `• Tone: ${tone} (strictness: ${strictness})`,
     styleAestheticLine: (aesthetic) => `• Target aesthetic: ${aesthetic}`,
     styleHardPrefsLine: (prefs) => `• Hard preferences: ${prefs}`,
     styleCustomRulesLine: (rules) => `• Custom rules: ${rules}`,
-    styleCustomFooter: 'Send a new text instruction to update your preferences, or /style reset to restore defaults.',
-    styleUpdatedHeader: (version) => `Style preferences updated (v${version}):`,
-    styleUpdatedFooter:
-      'Your next review will follow this rule automatically. Reset anytime via Mini App or /style reset.',
+    styleCustomFooter: 'Write how to adjust the tone, or send /style reset to go back to defaults.',
+    styleUpdatedHeader: () => 'Updated your style preferences:',
+    styleUpdatedFooter: 'Your next review will follow this. Say "reset style" anytime to undo.',
     helpText: [
       'Sprezzo — Command Reference:',
       '',
@@ -394,8 +415,7 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     dedupNotice: 'This exact photo was already analyzed earlier (repeat check cost $0 and used no quota):',
     hourlyRateLimited: (limit) =>
       `Anti-abuse guard active: max ${limit} new photos per hour. Try again next hour — /outfit, /capsule, and /digest remain unlimited ($0).`,
-    privacyReceipt:
-      '\n\n🔒 Privacy receipt: EXIF/GPS stripped before storage • zero facial recognition • /delete_me erases everything in 1 click.',
+    privacyReceipt: '\n\n🔒 EXIF/GPS stripped, no facial recognition.',
     budgetKillSwitch:
       'Beta monthly AI budget is temporarily paused (safety cap reached). Your wardrobe and history stay available in the Mini App.',
     userQuotaExceeded: (metric) =>
@@ -403,6 +423,19 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     photoError: (safeMsg) =>
       `Could not analyze this photo (${safeMsg}). Please try again later — the error has been logged.`,
     defaultTripOccasion: 'trip',
+    quickOutfitBtn: '👔 What to wear today',
+    quickDigestBtn: '📊 Weekly digest',
+    questionFallback: (hasLastLook, lastTip) =>
+      hasLastLook && lastTip
+        ? `Based on your latest look, I’d start with this swap:\n“${lastTip}”\n\nSend a photo after trying it (e.g. different shoes) and I’ll compare Before → After. I didn’t change your style preferences.`
+        : 'Send a full-length outfit photo so I can give a concrete answer and swap idea. I didn’t change your style preferences.',
+    greetingReply: (hasWardrobe) =>
+      hasWardrobe
+        ? 'Hey! Send a new outfit photo for a review, or pick a ready option from your closet below.'
+        : 'Hey! Send a full-length outfit photo — I’ll review it in 15–30 seconds and start building your closet.',
+    unrecognizedTextHint:
+      'I left your style preferences untouched. Send an outfit photo for feedback, tap a button below, or describe a tone preference (e.g. "softer tone").',
+    styleToneLabel: (tone, strictness) => `• Tone: ${tone} (strictness: ${strictness})`,
   },
   de: {
     languageName: 'Deutsch',
@@ -482,17 +515,13 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
         'Wähle unten ein Dokument zum Lesen oder tippe auf Akzeptieren.',
       ].join('\n'),
     langPrompt: (current) => `Wähle deine Sprache für Bot und Outfit-Kritiken (aktuell: ${current.toUpperCase()}):`,
-    langUpdated: 'Sprache auf Deutsch 🇩🇪 umgestellt. Alle Antworten und Kritiken erscheinen ab jetzt auf Deutsch.',
+    langUpdated: 'Alles klar — ich antworte und bewerte deine Outfits jetzt auf Deutsch 🇩🇪.',
     startWelcome: [
-      'Hallo! Ich bin Sprezzo — ein ehrlicher KI-Stylist & passiver Kleiderschrank ohne Fragebögen.',
+      'Hallo! Ich bin Sprezzo — ehrliches Outfit-Feedback ohne Fragebögen.',
       '',
-      'Sende einfach ein Ganzkörper-Selfie (optional mit Anlass/Wetter in der Bildunterschrift).',
-      '• In 15–30 Sekunden bekommst du ehrliches Outfit-Feedback ohne Schmeichelei und einen konkreten Tipp.',
-      '• Deine Kleidungsstücke landen automatisch im Schrank — Bestätigung mit 1 Tipp.',
-      '• Lieber sanfter, strenger oder ein Stil-Ziel („90er“, „sprezzatura“)? Schreib es einfach in den Chat.',
+      'Sende ein Ganzkörper-Foto (optional mit Anlass/Wetter) und du bekommst in 15–30 Sekunden einen konkreten Tipp. Dein Schrank füllt sich nebenbei.',
       '',
-      '🔒 Datenschutz standardmäßig: EXIF/GPS werden vor dem Speichern entfernt, keine Gesichtserkennung, /delete_me löscht alles mit 1 Klick.',
-      'Befehle: /outfit [Anlass] ($0), /capsule [Tage Anlass] ($0), /digest ($0), /style, /invite, /lang (RU/EN/DE), /legal, /feedback, /help, /export, /delete_me.',
+      '🔒 EXIF/GPS werden vor dem Speichern entfernt, keine Gesichtserkennung. Alle Befehle — /help.',
     ].join('\n'),
     exportReady: (looks, items) =>
       `Export bereit: ${looks} Looks, ${items} Kleidungsstücke. Vollständiger JSON-Download im Tab „Daten“ der Mini App.`,
@@ -514,15 +543,14 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
       '• „mein Stilziel ist sprezzatura“ oder „90er Minimalismus“',
       '• /style reset — zurück zum Standard.',
     ].join('\n'),
-    styleCustomHeader: (version) => `Deine Stil-Einstellungen (v${version}):`,
+    styleCustomHeader: () => 'Deine Stil-Einstellungen:',
     styleToneLine: (tone, strictness) => `• Ton: ${tone} (Strenge: ${strictness})`,
     styleAestheticLine: (aesthetic) => `• Stilziel: ${aesthetic}`,
     styleHardPrefsLine: (prefs) => `• Feste Vorlieben: ${prefs}`,
     styleCustomRulesLine: (rules) => `• Eigene Regeln: ${rules}`,
-    styleCustomFooter: 'Schreibe eine neue Nachricht zum Ergänzen oder /style reset zum Zurücksetzen.',
-    styleUpdatedHeader: (version) => `Stil-Einstellungen aktualisiert (v${version}):`,
-    styleUpdatedFooter:
-      'Dein nächstes Feedback berücksichtigt diese Regel automatisch. Zurücksetzen jederzeit in der Mini App oder per /style reset.',
+    styleCustomFooter: 'Schreib, wie ich den Ton anpassen soll, oder /style reset für Standard.',
+    styleUpdatedHeader: () => 'Stil-Einstellungen aktualisiert:',
+    styleUpdatedFooter: 'Dein nächstes Feedback nutzt diese Regel. Zurücksetzen per /style reset.',
     helpText: [
       'Sprezzo — Befehlsübersicht:',
       '',
@@ -558,8 +586,7 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     dedupNotice: 'Dieses Foto wurde bereits analysiert (keine KI-Kosten, kein Kontingent verbraucht):',
     hourlyRateLimited: (limit) =>
       `Schutzlimit aktiv: max. ${limit} neue Fotos pro Stunde. Versuch es nächste Stunde wieder — /outfit, /capsule und /digest bleiben unbegrenzt ($0).`,
-    privacyReceipt:
-      '\n\n🔒 Privacy Receipt: EXIF/GPS vor dem Speichern entfernt • keine Gesichtserkennung • /delete_me löscht alles mit 1 Klick.',
+    privacyReceipt: '\n\n🔒 EXIF/GPS entfernt, keine Gesichtserkennung.',
     budgetKillSwitch:
       'Das monatliche KI-Budget der Beta ist vorübergehend pausiert (Schutzlimit). Deine Garderobe bleibt in der Mini App verfügbar.',
     userQuotaExceeded: (metric) =>
@@ -567,6 +594,32 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     photoError: (safeMsg) =>
       `Foto konnte nicht analysiert werden (${safeMsg}). Bitte versuche es später erneut — der Fehler wurde protokolliert.`,
     defaultTripOccasion: 'Reise',
+    quickOutfitBtn: '👔 Was heute anziehen',
+    quickDigestBtn: '📊 Wochenüberblick',
+    questionFallback: (hasLastLook, lastTip) =>
+      hasLastLook && lastTip
+        ? `Zu deinem letzten Look würde ich hier starten:\n„${lastTip}“\n\nSende ein neues Foto nach der Anpassung — ich vergleiche Vorher → Nachher. Deine Stil-Einstellungen blieben unverändert.`
+        : 'Sende ein Ganzkörper-Foto, damit ich dir konkret helfen kann. Deine Stil-Einstellungen blieben unverändert.',
+    greetingReply: (hasWardrobe) =>
+      hasWardrobe
+        ? 'Hallo! Sende ein neues Outfit-Foto oder wähle unten einen Vorschlag aus deinem Schrank.'
+        : 'Hallo! Sende ein Ganzkörper-Foto — ich bewerte es in 15–30 Sekunden und baue deinen Schrank auf.',
+    unrecognizedTextHint:
+      'Deine Stil-Einstellungen blieben unverändert. Sende ein Foto, nutze die Buttons unten oder beschreibe den gewünschten Ton (z. B. „sanfterer Ton“).',
+    styleToneLabel: (tone, strictness) => {
+      const toneMap: Record<string, string> = {
+        gentle: 'sanft',
+        direct: 'direkt',
+        strict: 'streng',
+        custom: 'individuell',
+      };
+      const strictMap: Record<string, string> = {
+        low: 'niedrig',
+        medium: 'mittel',
+        high: 'hoch',
+      };
+      return `• Ton: ${toneMap[tone] ?? tone} (Strenge: ${strictMap[strictness] ?? strictness})`;
+    },
   },
 };
 
