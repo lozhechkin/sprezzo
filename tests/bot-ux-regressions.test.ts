@@ -275,7 +275,7 @@ describe('Owner Screenshot Regressions (2026-12-26) + Telegram Emulator Transcri
     });
     expect(r3.action).toBe('locale_updated');
     const langReply = botReplies[botReplies.length - 1]!.text;
-    expect(langReply).toContain('Русский');
+    expect(langReply).toContain('на русском');
     expect(langReply).not.toContain('Style overlay');
 
     const tenantRow = await db.prepare('SELECT tenant_id FROM tenants LIMIT 1').first<{ tenant_id: string }>();
