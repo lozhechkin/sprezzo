@@ -32,6 +32,7 @@ targets:
     scheme:
       testTargets:
         - SprezzoTests
+        - SprezzoUITests
 
   SprezzoTests:
     type: bundle.unit-test
@@ -46,3 +47,16 @@ targets:
         GENERATE_INFOPLIST_FILE: true
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sprezzo.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Sprezzo"
         BUNDLE_LOADER: "$(TEST_HOST)"
+
+  SprezzoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/SprezzoUITests
+    dependencies:
+      - target: Sprezzo
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.sprezzo.ios.uitests
+        GENERATE_INFOPLIST_FILE: true
+        TEST_TARGET_NAME: Sprezzo

@@ -26,9 +26,9 @@ struct LookDetailSheet: View {
                             case .success(let image):
                                 image
                                     .resizable()
-                                    .scaledToFill()
+                                    .scaledToFit()
                                     .frame(maxWidth: .infinity, maxHeight: 360)
-                                    .clipped()
+                                    .background(SprezzoTheme.surface)
                             default:
                                 Rectangle()
                                     .fill(SprezzoTheme.surface)
@@ -97,9 +97,11 @@ struct LookDetailSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Закрыть") { dismiss() }
+                        .foregroundStyle(SprezzoTheme.ink)
                 }
             }
         }
+        .tint(SprezzoTheme.brass)
     }
 
     private func sectionRow(_ title: String, _ body: String) -> some View {
@@ -180,6 +182,7 @@ struct LookDetailSheet: View {
 
             HStack(spacing: 8) {
                 TextField("Например: подойдут ли замшевые лоферы?", text: $questionText)
+                    .accessibilityIdentifier("qa_input")
                     .padding(12)
                     .frame(minHeight: SprezzoTheme.minTouchTarget)
                     .background(SprezzoTheme.surface)
@@ -204,6 +207,7 @@ struct LookDetailSheet: View {
                         .padding(.horizontal, 14)
                         .frame(minHeight: SprezzoTheme.minTouchTarget)
                 }
+                .accessibilityIdentifier("qa_submit")
                 .buttonStyle(.borderedProminent)
                 .tint(SprezzoTheme.ink)
                 .disabled(isAsking || questionText.trimmingCharacters(in: .whitespaces).isEmpty)
