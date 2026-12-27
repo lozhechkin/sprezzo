@@ -14,6 +14,7 @@ enum ArchiveImportItemStatus: Equatable {
 }
 
 struct ArchiveScanView: View {
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var scanner = PhotoArchiveScanner()
     @State private var selectedRange: ArchiveRangePreset = .days90
     @State private var blurFacesBeforeUpload = true
@@ -70,10 +71,17 @@ struct ArchiveScanView: View {
             }
             .background(SprezzoTheme.paperBackground)
             .navigationTitle("Поиск в архиве")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Закрыть") { dismiss() }
+                        .foregroundStyle(SprezzoTheme.ink)
+                }
+            }
             .onDisappear {
                 scanner.cancelScan()
             }
         }
+        .tint(SprezzoTheme.brass)
     }
 
     private var privacyPromiseCard: some View {

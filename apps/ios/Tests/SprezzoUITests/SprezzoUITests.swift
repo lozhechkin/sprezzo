@@ -58,6 +58,13 @@ final class SprezzoUITests: XCTestCase {
         afterCheckBtn.tap()
 
         XCTAssertTrue(app.navigationBars["До → После"].waitForExistence(timeout: 5))
+        // Dismiss iOS Camera permission alert on Simulator so screenshot shows the clean Ghost Overlay screen
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.alerts.buttons["Allow"].waitForExistence(timeout: 3) {
+            springboard.alerts.buttons["Allow"].tap()
+        } else if springboard.alerts.buttons["Don’t Allow"].exists {
+            springboard.alerts.buttons["Don’t Allow"].tap()
+        }
         XCTAssertTrue(app.staticTexts["Прозрачность силуэта «До»"].waitForExistence(timeout: 5))
         captureScreenshot(named: "04-mirror-camera-ghost", app: app)
 
@@ -71,7 +78,9 @@ final class SprezzoUITests: XCTestCase {
         captureScreenshot(named: "05-closet", app: app)
 
         // 5. On-device Photo Archive Outfit Scanner sheet
-        app.buttons["Найти образы в архиве Фото"].tap()
+        let openArchiveBtn = app.buttons["open_archive_from_closet"]
+        XCTAssertTrue(openArchiveBtn.waitForExistence(timeout: 5))
+        openArchiveBtn.tap()
         XCTAssertTrue(app.navigationBars["Поиск в архиве"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["100% локальный поиск на iPhone"].exists)
         app.buttons["6 мес"].tap()

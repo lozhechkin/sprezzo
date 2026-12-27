@@ -76,7 +76,24 @@ final class ImagePrivacyProcessorTests: XCTestCase {
         let cleanSource = try XCTUnwrap(CGImageSourceCreateWithData(processed.jpegData as CFData, nil))
         let cleanProps = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(cleanSource, 0, nil) as? [CFString: Any])
         XCTAssertNil(cleanProps[kCGImagePropertyGPSDictionary], "GPS metadata must be stripped before upload")
-        XCTAssertNil(cleanProps[kCGImagePropertyExifDictionary], "EXIF metadata must be stripped before upload")
+        XCTAssertNil(cleanProps[kCGImagePropertyTIFFDictionary], "TIFF camera metadata must be stripped before upload")
+
+        // ImageIO may synthesize only basic geometric/color-space fields from the JPEG SOF header
+        if let cleanExif = cleanProps[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+            let allowedNonPrivateKeys: Set<CFString> = [
+                kCGImagePropertyExifColorSpace,
+                kCGImagePropertyExifPixelXDimension,
+                kCGImagePropertyExifPixelYDimension,
+            ]
+            for key in cleanExif.keys {
+                XCTAssertTrue(
+                    allowedNonPrivateKeys.contains(key),
+                    "Unexpected EXIF key leaked into upload payload: \(key)"
+                )
+            }
+            XCTAssertNil(cleanExif[kCGImagePropertyExifUserComment])
+            XCTAssertNil(cleanExif[kCGImagePropertyExifDateTimeOriginal])
+        }
 
         let cleanLatin1 = String(data: processed.jpegData, encoding: .isoLatin1) ?? ""
         XCTAssertFalse(cleanLatin1.contains("secret-gps-camera-marker"))

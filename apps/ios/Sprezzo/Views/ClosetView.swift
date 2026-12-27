@@ -26,6 +26,7 @@ struct ClosetView: View {
                         }
                         .frame(minHeight: SprezzoTheme.minTouchTarget)
                     }
+                    .accessibilityIdentifier("open_archive_from_closet")
                 }
 
                 Section("Вещи из твоих образов (\(store.wardrobe.count))") {

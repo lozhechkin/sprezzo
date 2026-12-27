@@ -26,9 +26,9 @@ struct LookDetailSheet: View {
                             case .success(let image):
                                 image
                                     .resizable()
-                                    .scaledToFill()
+                                    .scaledToFit()
                                     .frame(maxWidth: .infinity, maxHeight: 360)
-                                    .clipped()
+                                    .background(SprezzoTheme.surface)
                             default:
                                 Rectangle()
                                     .fill(SprezzoTheme.surface)
@@ -97,9 +97,11 @@ struct LookDetailSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Закрыть") { dismiss() }
+                        .foregroundStyle(SprezzoTheme.ink)
                 }
             }
         }
+        .tint(SprezzoTheme.brass)
     }
 
     private func sectionRow(_ title: String, _ body: String) -> some View {

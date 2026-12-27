@@ -40,6 +40,8 @@ struct ContentView: View {
             .tabItem {
                 Label("Образы", systemImage: "square.grid.2x2")
             }
+            .toolbarBackground(SprezzoTheme.paperBackground, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
             .tag(0)
 
             MirrorCameraView(
@@ -55,6 +57,8 @@ struct ContentView: View {
             .tabItem {
                 Label("Снять", systemImage: "camera")
             }
+            .toolbarBackground(SprezzoTheme.paperBackground, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
             .tag(1)
 
             ClosetView(
@@ -66,6 +70,8 @@ struct ContentView: View {
             .tabItem {
                 Label("Шкаф", systemImage: "hanger")
             }
+            .toolbarBackground(SprezzoTheme.paperBackground, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
             .tag(2)
         }
         .tint(SprezzoTheme.brass)
@@ -174,7 +180,7 @@ struct LooksHomeView: View {
                 .font(.body)
                 .foregroundStyle(SprezzoTheme.ink)
 
-            Text("Попробуй: \(look.review.actionableProbe)")
+            Text(formattedProbe(look.review.actionableProbe))
                 .font(.subheadline)
                 .foregroundStyle(SprezzoTheme.inkMuted)
 
@@ -207,5 +213,14 @@ struct LooksHomeView: View {
                 .stroke(SprezzoTheme.rule, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
+    }
+
+    private func formattedProbe(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        if lower.hasPrefix("попробуй") || lower.hasPrefix("try ") || lower.hasPrefix("probier") {
+            return trimmed
+        }
+        return "Попробуй: \(trimmed)"
     }
 }
