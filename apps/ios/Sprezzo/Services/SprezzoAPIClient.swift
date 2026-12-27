@@ -23,6 +23,21 @@ final class SprezzoAPIClient {
         try await request(path: "/health", method: "GET")
     }
 
+    func fullMediaURL(for relativeOrAbsolutePath: String) -> URL? {
+        if let direct = URL(string: relativeOrAbsolutePath), direct.scheme != nil {
+            return direct
+        }
+        return URL(string: relativeOrAbsolutePath, relativeTo: baseURL)?.absoluteURL
+    }
+
+    func fetchProfile() async throws -> UserProfileResponse {
+        try await request(path: "/api/me/profile", method: "GET")
+    }
+
+    func deleteAccount() async throws -> DeleteAccountResponse {
+        try await request(path: "/api/me/account", method: "DELETE")
+    }
+
     func signInWithApple(identityToken: String, locale: String? = nil) async throws -> AuthSessionResponse {
         struct Payload: Encodable {
             let identityToken: String

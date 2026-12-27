@@ -10,7 +10,8 @@ let package = Package(
     targets: [
         .target(
             name: "SprezzoIOS",
-            path: "Sprezzo"
+            path: "Sprezzo",
+            exclude: ["SprezzoApp.swift", "Info.plist", "Sprezzo.entitlements"]
         )
     ]
 )
