@@ -517,4 +517,141 @@ describe('iOS MVP Phase 2: Independent Auth + Direct Analyze + Q&A REST API', ()
     );
     expect(allowed.status).toBe(201);
   });
+
+  it('supports photo archive importMode with date-only capturedDate, telemetry, remainingHourlyQuota, and quota-bypass protection', async () => {
+    const db = createSqliteD1();
+    const repo = new TenantScopedRepo(db);
+    const gateway = new ProductAIGateway(new MockModelProvider(), repo);
+    const media = createInMemoryR2();
+    const env = makeEnv(db, media, { HOURLY_PHOTO_LIMIT: '2' });
+
+    const app = createApp(() => ({
+      repo,
+      gateway,
+      appleVerifier: async (token) => (token === 'apple-archive' ? { sub: 'sub-archive-user' } : null),
+    }));
+
+    const authRes = await app.request(
+      'http://localhost/api/auth/apple',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identityToken: 'apple-archive', locale: 'ru' }),
+      },
+      env
+    );
+    const { token } = (await authRes.json()) as { token: string };
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    await app.request(
+      'http://localhost/api/me/consent',
+      { method: 'POST', headers, body: JSON.stringify({ accept: true }) },
+      env
+    );
+
+    // Invalid capturedDate formats / future dates rejected with 400
+    const badDateRes = await app.request(
+      'http://localhost/api/me/looks/analyze',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          imageBase64Jpeg: bytesToBase64(makeJpegWithExif([0x10, 0x20])),
+          importMode: 'archive',
+          capturedDate: '2099-01-01',
+        }),
+      },
+      env
+    );
+    expect(badDateRes.status).toBe(400);
+    expect(((await badDateRes.json()) as { error: string }).error).toBe('invalid_captured_date');
+
+    const badFormatRes = await app.request(
+      'http://localhost/api/me/looks/analyze',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          imageBase64Jpeg: bytesToBase64(makeJpegWithExif([0x10, 0x20])),
+          importMode: 'archive',
+          capturedDate: '2026-10-14T12:34:56Z',
+        }),
+      },
+      env
+    );
+    expect(badFormatRes.status).toBe(400);
+
+    // Valid archive import populates localized default occasion, remainingHourlyQuota, and archive_look_imported event
+    const archiveDate = new Date(Date.now() - 45 * 24 * 3600_000).toISOString().slice(0, 10);
+    const firstArchive = await app.request(
+      'http://localhost/api/me/looks/analyze',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          imageBase64Jpeg: bytesToBase64(makeJpegWithExif([0x21, 0x22, 0x23])),
+          importMode: 'archive',
+          capturedDate: archiveDate,
+        }),
+      },
+      env
+    );
+    expect(firstArchive.status).toBe(201);
+    const firstBody = (await firstArchive.json()) as {
+      look: { lookId: string; occasion: string; createdAt: string };
+      importMode: string;
+      capturedDate: string | null;
+      remainingHourlyQuota: number;
+    };
+    expect(firstBody.importMode).toBe('archive');
+    expect(firstBody.capturedDate).toBe(archiveDate);
+    expect(firstBody.look.occasion).toBe(`архив · ${archiveDate}`);
+    expect(firstBody.remainingHourlyQuota).toBe(1);
+    // createdAt stays server current month so old capturedDate can never bypass monthlyLookLimit
+    expect(firstBody.look.createdAt.slice(0, 7)).toBe(new Date().toISOString().slice(0, 7));
+
+    const archiveEvent = await db
+      .prepare("SELECT COUNT(*) as cnt FROM product_events WHERE event_name = 'archive_look_imported'")
+      .first<{ cnt: number }>();
+    expect(archiveEvent?.cnt).toBe(1);
+
+    // Second archive import consumes remaining hourly quota -> remainingHourlyQuota = 0
+    const secondArchive = await app.request(
+      'http://localhost/api/me/looks/analyze',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          imageBase64Jpeg: bytesToBase64(makeJpegWithExif([0x31, 0x32, 0x33])),
+          importMode: 'archive',
+          capturedDate: archiveDate,
+          occasion: 'выставка',
+        }),
+      },
+      env
+    );
+    expect(secondArchive.status).toBe(201);
+    const secondBody = (await secondArchive.json()) as {
+      look: { occasion: string };
+      remainingHourlyQuota: number;
+    };
+    expect(secondBody.look.occasion).toBe('выставка');
+    expect(secondBody.remainingHourlyQuota).toBe(0);
+
+    // Third archive import within the same hour is cleanly blocked by hourly rate limit (429)
+    const thirdArchive = await app.request(
+      'http://localhost/api/me/looks/analyze',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          imageBase64Jpeg: bytesToBase64(makeJpegWithExif([0x41, 0x42, 0x43])),
+          importMode: 'archive',
+          capturedDate: archiveDate,
+        }),
+      },
+      env
+    );
+    expect(thirdArchive.status).toBe(429);
+    expect(((await thirdArchive.json()) as { error: string }).error).toBe('hourly_rate_limit_reached');
+  });
 });

@@ -3,13 +3,23 @@ import SwiftUI
 struct ContentView: View {
     @State private var selectedTab = 0
     @State private var beforeLookIdForGhostOverlay: String?
+    @State private var showArchiveScanner = false
+    @State private var recentImportedLooks: [LookItem] = []
+
+    private let apiClient = SprezzoAPIClient()
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            LooksHomeView(onStartAfterCheck: { lookId in
-                beforeLookIdForGhostOverlay = lookId
-                selectedTab = 1
-            })
+            LooksHomeView(
+                importedLooks: recentImportedLooks,
+                onStartAfterCheck: { lookId in
+                    beforeLookIdForGhostOverlay = lookId
+                    selectedTab = 1
+                },
+                onOpenArchiveSearch: {
+                    showArchiveScanner = true
+                }
+            )
             .tabItem {
                 Label("Образы", systemImage: "square.grid.2x2")
             }
@@ -24,23 +34,94 @@ struct ContentView: View {
             }
             .tag(1)
 
-            ClosetPlaceholderView()
-                .tabItem {
-                    Label("Шкаф", systemImage: "hanger")
+            ClosetPlaceholderView(
+                onOpenArchiveSearch: {
+                    showArchiveScanner = true
                 }
-                .tag(2)
+            )
+            .tabItem {
+                Label("Шкаф", systemImage: "hanger")
+            }
+            .tag(2)
         }
         .tint(SprezzoTheme.brass)
+        .sheet(isPresented: $showArchiveScanner) {
+            ArchiveScanView(apiClient: apiClient) { newLooks in
+                recentImportedLooks = newLooks + recentImportedLooks
+            }
+        }
     }
 }
 
 struct LooksHomeView: View {
+    let importedLooks: [LookItem]
     let onStartAfterCheck: (String) -> Void
+    let onOpenArchiveSearch: () -> Void
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Наполнить шкаф из архива Фото")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(SprezzoTheme.ink)
+                        Text("iPhone локально найдёт твои образы в полный рост — без загрузки всей галереи.")
+                            .font(.footnote)
+                            .foregroundStyle(SprezzoTheme.inkMuted)
+                        Button(action: onOpenArchiveSearch) {
+                            Text("Найти образы в архиве")
+                                .font(.subheadline.weight(.medium))
+                                .frame(maxWidth: .infinity, minHeight: SprezzoTheme.minTouchTarget)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(SprezzoTheme.brass)
+                    }
+                    .padding(16)
+                    .background(SprezzoTheme.surface)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
+                            .stroke(SprezzoTheme.rule, lineWidth: 1)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
+
+                    ForEach(importedLooks) { look in
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text(look.occasion.isEmpty ? "Архив" : look.occasion)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(SprezzoTheme.inkMuted)
+                                Spacer()
+                                if let score = look.score {
+                                    Text("\(score) / 10")
+                                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                                        .foregroundStyle(SprezzoTheme.ink)
+                                }
+                            }
+                            Text(look.review.whatWorks)
+                                .font(.body)
+                                .foregroundStyle(SprezzoTheme.ink)
+                            Text("Попробуй: \(look.review.actionableProbe)")
+                                .font(.subheadline)
+                                .foregroundStyle(SprezzoTheme.inkMuted)
+                            Button {
+                                onStartAfterCheck(look.lookId)
+                            } label: {
+                                Text("Снять после правки")
+                                    .frame(maxWidth: .infinity, minHeight: SprezzoTheme.minTouchTarget)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(SprezzoTheme.ink)
+                        }
+                        .padding(16)
+                        .background(SprezzoTheme.surface)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
+                                .stroke(SprezzoTheme.rule, lineWidth: 1)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
+                    }
+
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text("Сегодня · офис")
@@ -123,9 +204,29 @@ struct MirrorCameraPlaceholderView: View {
 }
 
 struct ClosetPlaceholderView: View {
+    let onOpenArchiveSearch: () -> Void
+
     var body: some View {
         NavigationStack {
             List {
+                Section("Быстрый старт") {
+                    Button(action: onOpenArchiveSearch) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Найти образы в архиве Фото")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(SprezzoTheme.ink)
+                                Text("Локальный поиск на iPhone · в облако только выбранные")
+                                    .font(.caption)
+                                    .foregroundStyle(SprezzoTheme.inkMuted)
+                            }
+                            Spacer()
+                            Image(systemName: "photo.on.rectangle.angled")
+                                .foregroundStyle(SprezzoTheme.brass)
+                        }
+                        .frame(minHeight: SprezzoTheme.minTouchTarget)
+                    }
+                }
                 Section("Вещи из твоих образов") {
                     Text("Структурный тёмно-синий пиджак · 3 выхода")
                     Text("Прямые серые фланелевые брюки · 5 выходов")

@@ -59,11 +59,19 @@ struct InviteRedeemResponse: Codable, Equatable {
     let inviteCode: String
 }
 
+enum LookImportMode: String, Codable {
+    case live
+    case archive
+}
+
 struct AnalyzeLookResponse: Codable, Equatable {
     let look: LookItem
     let items: [WardrobeEntry]
     let dedupHit: Bool
     let beforeLookId: String?
+    let importMode: LookImportMode?
+    let capturedDate: String?
+    let remainingHourlyQuota: Int?
 }
 
 struct AskLookResponse: Codable, Equatable {

@@ -50,6 +50,8 @@ final class SprezzoAPIClient {
         jpegData: Data,
         occasion: String = "",
         beforeLookId: String? = nil,
+        importMode: LookImportMode = .live,
+        capturedDate: String? = nil,
         width: Int? = nil,
         height: Int? = nil
     ) async throws -> AnalyzeLookResponse {
@@ -57,6 +59,8 @@ final class SprezzoAPIClient {
             let imageBase64Jpeg: String
             let occasion: String
             let beforeLookId: String?
+            let importMode: LookImportMode
+            let capturedDate: String?
             let width: Int?
             let height: Int?
         }
@@ -64,6 +68,8 @@ final class SprezzoAPIClient {
             imageBase64Jpeg: jpegData.base64EncodedString(),
             occasion: occasion,
             beforeLookId: beforeLookId,
+            importMode: importMode,
+            capturedDate: capturedDate,
             width: width,
             height: height
         )
