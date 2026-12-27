@@ -22,6 +22,71 @@ export const LAYER_1_GARMENT_EXTRACTION = [
   '{"garments":[{"category":"jacket","title":"...","color":"...","fabric":"...","matchedItemId":null,"confidence":0.85,"bbox":[0.1,0.15,0.9,0.6]}]}',
 ].join('\n');
 
+export const LAYER_1_FOLLOWUP_QA = [
+  'TASK: ANSWER A FOLLOW-UP OUTFIT QUESTION directly and practically.',
+  'Follow the "REQUIRED OUTPUT LANGUAGE" directive strictly (Russian, English, or German).',
+  'Rules:',
+  '- Answer the EXACT question the user asked (e.g. shoes, outerwear, color, occasion) in 2–4 crisp, human sentences.',
+  '- Reference garments naturally by color/name (NEVER output internal codes like SHOE-001, JCKT-001, PANT-001, raw enums like [fact]/[taste], or meta labels).',
+  '- Ground swaps in the user\'s closet when relevant; otherwise give a practical general tip without pushing shopping links.',
+  '- Zero body/face remarks, zero markdown fences, plain text only.',
+].join('\n');
+
+export function composeFollowUpSystemPrompt(overlay: StyleOverlayRules | null): string {
+  const parts = [LAYER_0_IMMUTABLE_KERNEL, '', LAYER_1_FOLLOWUP_QA];
+  if (overlay && (overlay.targetAesthetic || overlay.tone !== 'direct' || overlay.customRules.length > 0 || overlay.hardPreferences.length > 0)) {
+    parts.push(
+      '',
+      'USER TONE & AESTHETIC PREFERENCES (NEVER OVERRIDES LAYER 0):',
+      JSON.stringify(overlay)
+    );
+  }
+  return parts.join('\n');
+}
+
+export function buildFollowUpUserContext(params: {
+  question: string;
+  lastLook: LookRecord | null;
+  wardrobe: WardrobeItem[];
+  locale?: Locale;
+}): string {
+  const lang = detectCritiqueLanguage(params.question, params.locale);
+  const langDirective =
+    lang === 'en'
+      ? 'REQUIRED OUTPUT LANGUAGE: ENGLISH ONLY (ZERO Cyrillic).'
+      : lang === 'de'
+        ? 'REQUIRED OUTPUT LANGUAGE: GERMAN ONLY (kein Kyrillisch).'
+        : 'REQUIRED OUTPUT LANGUAGE: RUSSIAN ONLY.';
+
+  const lookLines = params.lastLook
+    ? [
+        `Last outfit look (${params.lastLook.occasion || 'general'}):`,
+        `- Score: ${params.lastLook.score !== null ? `${params.lastLook.score}/10` : params.lastLook.status}`,
+        `- What works: ${params.lastLook.review.whatWorks}`,
+        `- What to improve: ${params.lastLook.review.mainConstraint.text}`,
+        `- Previous suggestion: ${params.lastLook.review.actionableProbe}`,
+      ]
+    : ['Last outfit look: (none yet)'];
+
+  const closetLines =
+    params.wardrobe.length > 0
+      ? params.wardrobe
+          .slice(0, 30)
+          .map((w) => `- ${w.title} (${w.category}) | ${w.color} | ${w.fabric}`)
+          .join('\n')
+      : '(empty closet)';
+
+  return [
+    langDirective,
+    `USER QUESTION: ${params.question.trim().slice(0, 500)}`,
+    '',
+    ...lookLines,
+    '',
+    'User closet items:',
+    closetLines,
+  ].join('\n');
+}
+
 export function composeCritiqueSystemPrompt(overlay: StyleOverlayRules | null): string {
   const parts = [LAYER_0_IMMUTABLE_KERNEL, '', LAYER_1_CRITIQUE_2_0];
   if (overlay && (overlay.targetAesthetic || overlay.tone !== 'direct' || overlay.customRules.length > 0 || overlay.hardPreferences.length > 0)) {

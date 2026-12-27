@@ -136,9 +136,15 @@ describe('Owner Screenshot Regressions (2026-12-26) + Telegram Emulator Transcri
       update: { update_id: 4, message: { message_id: 4, from: { id: 8001, language_code: 'en' }, chat: { id: 8001 }, text: 'What shoes would work better here?' } },
       env, repo, gateway, media, tg, nowIso: '2026-12-27T04:01:00Z',
     });
-    expect(qRes.action).toBe('question_guided');
-    expect(replies[replies.length - 1]!.text).toContain('didn’t change your style preferences');
+    expect(qRes.action).toBe('question_answered');
+    expect(replies[replies.length - 1]!.text.toLowerCase()).toContain('loafers');
+    expect(replies[replies.length - 1]!.text).not.toContain('SHOE-001');
     expect(replies[replies.length - 1]!.replyMarkup).toBeDefined();
+
+    const qaUsage = await db
+      .prepare("SELECT operation FROM llm_usage_ledger WHERE operation = 'followup_qa'")
+      .all<{ operation: string }>();
+    expect(qaUsage.results.length).toBe(1);
 
     const lRes = await handleTelegramUpdate({
       update: { update_id: 5, message: { message_id: 5, from: { id: 8001, language_code: 'en' }, chat: { id: 8001 }, text: 'Переключи на русский' } },
