@@ -39,6 +39,51 @@ struct WardrobeEntry: Codable, Identifiable, Equatable {
     var id: String { itemId }
 }
 
+struct AuthSessionResponse: Codable, Equatable {
+    let token: String
+    let expiresAt: String
+    let locale: String
+    let legalAccepted: Bool
+    let legalVersionRequired: String
+    let inviteRequired: Bool
+}
+
+struct ConsentResponse: Codable, Equatable {
+    let ok: Bool
+    let legalVersion: String?
+    let legalAcceptedAt: String?
+}
+
+struct InviteRedeemResponse: Codable, Equatable {
+    let ok: Bool
+    let inviteCode: String
+}
+
+struct AnalyzeLookResponse: Codable, Equatable {
+    let look: LookItem
+    let items: [WardrobeEntry]
+    let dedupHit: Bool
+    let beforeLookId: String?
+}
+
+struct AskLookResponse: Codable, Equatable {
+    let lookId: String
+    let answer: String
+}
+
+enum LookFeedbackKind: String, Codable {
+    case useful
+    case wrongFact = "wrong_fact"
+    case improved
+    case same
+}
+
+struct LookFeedbackResponse: Codable, Equatable {
+    let ok: Bool
+    let lookId: String
+    let kind: LookFeedbackKind
+}
+
 struct LooksResponse: Codable {
     let looks: [LookItem]
 }

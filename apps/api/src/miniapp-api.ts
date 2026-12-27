@@ -1,17 +1,28 @@
 import { BudgetKillSwitchError, UserQuotaExceededError, type ProductAIGateway } from '@sprezzo/ai-gateway';
 import {
   buildDeterministicTravelCapsule,
+  buildHourlyPhotoBucket,
   buildWeeklyWardrobeDigest,
   evaluateGuardrails,
   getLegalBundle,
+  isJpeg,
   LEGAL_VERSION,
   normalizeLocale,
   sha256Hex,
+  stripJpegExif,
+  type LookRecord,
   type TenantScopedRepo,
   type UserQuotaOverrides,
 } from '@sprezzo/domain';
+import { doesCritiqueMatchLocale } from '@sprezzo/prompts';
 import { Hono } from 'hono';
 import type { WorkerEnv } from './env.js';
+import {
+  signMobileSessionToken,
+  verifyAppleIdentityToken,
+  verifyMobileSessionToken,
+  type AppleIdentityVerifier,
+} from './mobile-auth.js';
 import { constantTimeEqual, signMediaToken, verifyMediaToken, verifyTelegramInitData } from './telegram-auth.js';
 import {
   createLiveTelegramClient,
@@ -69,10 +80,44 @@ function parseValidatedQuotaOverrides(
   return { ok: true, overrides };
 }
 
+const MAX_MOBILE_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MiB
+
+function decodeBase64Jpeg(raw: string): Uint8Array | null {
+  const cleaned = raw
+    .trim()
+    .replace(/^data:image\/jpe?g;base64,/i, '')
+    .replace(/\s+/g, '');
+  if (!cleaned) return null;
+  try {
+    const binary = atob(cleaned);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      out[i] = binary.charCodeAt(i);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x4000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function getMobileSessionSecret(env: WorkerEnv): string {
+  return (env.MOBILE_SESSION_SECRET ?? env.MEDIA_SIGNING_SECRET ?? '').trim();
+}
+
 export interface AppDependencies {
   repo: TenantScopedRepo;
   gateway: ProductAIGateway;
   telegramClient?: TelegramClient;
+  appleVerifier?: AppleIdentityVerifier;
 }
 
 export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
@@ -86,10 +131,66 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
 
   app.get('/health', (c) => c.json({ ok: true, service: 'sprezzo-api' }));
 
-  // Public Legal Bundle endpoint (RU / EN / DE) for Mini App & landing transparency
+  // Public Legal Bundle endpoint (RU / EN / DE) for Mini App, iOS & landing transparency
   app.get('/api/legal', (c) => {
     const locale = normalizeLocale(c.req.query('lang'), 'en');
     return c.json(getLegalBundle(locale));
+  });
+
+  // Independent Sign in with Apple authentication for native iOS app (zero DB migration)
+  app.post('/api/auth/apple', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      identityToken?: string;
+      locale?: string;
+    };
+    const identityToken = typeof body.identityToken === 'string' ? body.identityToken.trim() : '';
+    if (!identityToken) {
+      return c.json({ error: 'identityToken required' }, 400);
+    }
+    const secret = getMobileSessionSecret(c.env);
+    if (!secret) {
+      return c.json({ error: 'auth_not_configured' }, 503);
+    }
+
+    const deps = depsFactory(c.env);
+    const verifier = deps.appleVerifier ?? verifyAppleIdentityToken;
+    const verified = await verifier(identityToken, {
+      expectedAudience: c.env.APPLE_BUNDLE_ID,
+    });
+    if (!verified) {
+      return c.json({ error: 'invalid_apple_token' }, 401);
+    }
+
+    const tenantHash = await sha256Hex(`apple:${verified.sub}`);
+    const ban = await deps.repo.isUserBanned(tenantHash);
+    if (ban.banned) {
+      return c.json({ error: 'user_banned' }, 403);
+    }
+
+    const nowIso = new Date().toISOString();
+    const { tenant, isNew } = await deps.repo.getOrCreateTenantByHash(tenantHash, nowIso, body.locale);
+    if (isNew) {
+      await deps.repo.recordProductEvent({
+        tenantHash,
+        eventName: 'onboarding_started',
+        featureFlags: { source: 'ios', locale: tenant.locale },
+        nowIso,
+      });
+    }
+
+    const session = await signMobileSessionToken({
+      tenantHash,
+      provider: 'apple',
+      secret,
+    });
+    return c.json({
+      token: session.token,
+      expiresAt: session.expiresAt,
+      locale: tenant.locale,
+      legalAccepted: deps.repo.hasAcceptedLegal(tenant),
+      legalVersionRequired: LEGAL_VERSION,
+      inviteRequired: c.env.INVITE_ONLY_MODE === 'true' && !tenant.inviteCodeUsed,
+    });
   });
 
   // 1) Telegram Bot Webhook (secret-token verified)
@@ -272,26 +373,61 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     return c.json({ ok: true, limits: await repo.getTenantQuotaOverridesByHash(targetHash) });
   });
 
-  // Helper: authenticate Telegram WebApp Mini App user via HMAC initData + enforce admin bans
+  // Helper: authenticate Telegram WebApp Mini App (X-Telegram-Init-Data) OR native iOS app (Bearer spz1.*)
   async function requireMiniAppTenant(c: { env: WorkerEnv; req: { header(name: string): string | undefined } }) {
-    const initData = c.req.header('X-Telegram-Init-Data') ?? '';
-    const tgUser = await verifyTelegramInitData(initData, c.env.TELEGRAM_BOT_TOKEN);
-    if (!tgUser) return { error: 'unauthorized' as const, status: 401 as const };
-    const tgHash = await sha256Hex(`tg:${tgUser.id}`);
-    const deps = depsFactory(c.env);
-    const ban = await deps.repo.isUserBanned(tgHash);
-    if (ban.banned) {
-      return { error: 'user_banned' as const, status: 403 as const };
+    const initData = (c.req.header('X-Telegram-Init-Data') ?? '').trim();
+    if (initData) {
+      const tgUser = await verifyTelegramInitData(initData, c.env.TELEGRAM_BOT_TOKEN);
+      if (!tgUser) return { error: 'unauthorized' as const, status: 401 as const };
+      const tgHash = await sha256Hex(`tg:${tgUser.id}`);
+      const deps = depsFactory(c.env);
+      const ban = await deps.repo.isUserBanned(tgHash);
+      if (ban.banned) {
+        return { error: 'user_banned' as const, status: 403 as const };
+      }
+      const { tenant, isNew } = await deps.repo.getOrCreateTenantByHash(tgHash, undefined, tgUser.languageCode);
+      if (isNew) {
+        await deps.repo.recordProductEvent({
+          tenantHash: tgHash,
+          eventName: 'onboarding_started',
+          featureFlags: { source: 'miniapp', locale: tenant.locale },
+        });
+      }
+      return { tenant, tgHash, tgUserId: tgUser.id as number | null, authSource: 'miniapp' as const, deps };
     }
-    const { tenant, isNew } = await deps.repo.getOrCreateTenantByHash(tgHash, undefined, tgUser.languageCode);
-    if (isNew) {
-      await deps.repo.recordProductEvent({
-        tenantHash: tgHash,
-        eventName: 'onboarding_started',
-        featureFlags: { source: 'miniapp', locale: tenant.locale },
-      });
+
+    const authHeader = (c.req.header('Authorization') ?? '').trim();
+    if (authHeader.startsWith('Bearer ')) {
+      const token = authHeader.slice('Bearer '.length).trim();
+      const verified = await verifyMobileSessionToken(token, getMobileSessionSecret(c.env));
+      if (!verified) return { error: 'unauthorized' as const, status: 401 as const };
+      const deps = depsFactory(c.env);
+      const ban = await deps.repo.isUserBanned(verified.tenantHash);
+      if (ban.banned) {
+        return { error: 'user_banned' as const, status: 403 as const };
+      }
+      const { tenant } = await deps.repo.getOrCreateTenantByHash(verified.tenantHash);
+      return { tenant, tgHash: verified.tenantHash, tgUserId: null as number | null, authSource: 'ios' as const, deps };
     }
-    return { tenant, tgHash, tgUserId: tgUser.id, deps };
+
+    return { error: 'unauthorized' as const, status: 401 as const };
+  }
+
+  async function signLookPhotoUrls(
+    tenantId: string,
+    photoIds: string[],
+    secret: string
+  ): Promise<string[]> {
+    return Promise.all(
+      photoIds.map(async (photoId) => {
+        const { exp, sig } = await signMediaToken({
+          tenantId,
+          photoId,
+          secret,
+        });
+        return `/media/${tenantId}/${photoId}?exp=${exp}&sig=${sig}`;
+      })
+    );
   }
 
   // 4) Authenticated Mini App REST API
@@ -328,7 +464,7 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     await ctx.deps.repo.recordProductEvent({
       tenantHash: ctx.tgHash,
       eventName: 'legal_consent_accepted',
-      featureFlags: { version: LEGAL_VERSION, source: 'miniapp' },
+      featureFlags: { version: LEGAL_VERSION, source: ctx.authSource },
     });
     return c.json({ ok: true, ...res });
   });
@@ -346,7 +482,8 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
   app.post('/api/me/invites', async (c) => {
     const ctx = await requireMiniAppTenant(c);
     if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
-    if (c.env.INVITE_ONLY_MODE === 'true' && !ctx.tenant.inviteCodeUsed && !isAdminTelegramUser(ctx.tgUserId, c.env)) {
+    const isAdmin = ctx.tgUserId !== null && isAdminTelegramUser(ctx.tgUserId, c.env);
+    if (c.env.INVITE_ONLY_MODE === 'true' && !ctx.tenant.inviteCodeUsed && !isAdmin) {
       return c.json({ error: 'invite_required' }, 403);
     }
     const circuit = await ctx.deps.gateway.getCircuitState();
@@ -365,6 +502,28 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     return c.json({ invite: created.invite, remainingQuota: created.remainingQuota }, 201);
   });
 
+  app.post('/api/me/invites/redeem', async (c) => {
+    const ctx = await requireMiniAppTenant(c);
+    if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
+    const body = (await c.req.json().catch(() => ({}))) as { code?: string };
+    const code = (body.code ?? '').trim();
+    if (!code) return c.json({ error: 'code required' }, 400);
+    const redeemed = await ctx.deps.repo.redeemInvite({
+      code,
+      childTenantId: ctx.tenant.tenantId,
+      childTenantHash: ctx.tgHash,
+    });
+    if (!redeemed.ok) {
+      return c.json({ error: redeemed.reason }, 400);
+    }
+    await ctx.deps.repo.recordProductEvent({
+      tenantHash: ctx.tgHash,
+      eventName: 'invite_redeemed',
+      featureFlags: { source: ctx.authSource },
+    });
+    return c.json({ ok: true, inviteCode: redeemed.inviteCode });
+  });
+
   app.get('/api/me/looks', async (c) => {
     const ctx = await requireMiniAppTenant(c);
     if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
@@ -372,20 +531,321 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     const looks = await ctx.deps.repo.listLooks(ctx.tenant.tenantId, 50);
     const signedLooks = await Promise.all(
       looks.map(async (look) => {
-        const photoUrls = await Promise.all(
-          look.photoIds.map(async (photoId) => {
-            const { exp, sig } = await signMediaToken({
-              tenantId: ctx.tenant.tenantId,
-              photoId,
-              secret: c.env.MEDIA_SIGNING_SECRET,
-            });
-            return `/media/${ctx.tenant.tenantId}/${photoId}?exp=${exp}&sig=${sig}`;
-          })
-        );
+        const photoUrls = await signLookPhotoUrls(ctx.tenant.tenantId, look.photoIds, c.env.MEDIA_SIGNING_SECRET);
         return { ...look, photoUrls };
       })
     );
     return c.json({ looks: signedLooks });
+  });
+
+  app.post('/api/me/looks/analyze', async (c) => {
+    const ctx = await requireMiniAppTenant(c);
+    if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
+    const isAdmin = ctx.tgUserId !== null && isAdminTelegramUser(ctx.tgUserId, c.env);
+    if (c.env.INVITE_ONLY_MODE === 'true' && !ctx.tenant.inviteCodeUsed && !isAdmin) {
+      return c.json({ error: 'invite_required' }, 403);
+    }
+    if (c.env.REQUIRE_LEGAL_CONSENT !== 'false' && !ctx.deps.repo.hasAcceptedLegal(ctx.tenant)) {
+      return c.json({ error: 'consent_required', legalVersionRequired: LEGAL_VERSION }, 403);
+    }
+
+    let body: {
+      imageBase64Jpeg?: string;
+      occasion?: string;
+      beforeLookId?: string | null;
+      width?: number;
+      height?: number;
+    };
+    try {
+      body = (await c.req.json()) as typeof body;
+    } catch {
+      return c.json({ error: 'invalid_json' }, 400);
+    }
+
+    const rawBase64 = typeof body.imageBase64Jpeg === 'string' ? body.imageBase64Jpeg : '';
+    const rawBytes = decodeBase64Jpeg(rawBase64);
+    if (!rawBytes || rawBytes.byteLength === 0) {
+      return c.json({ error: 'imageBase64Jpeg required' }, 400);
+    }
+    if (rawBytes.byteLength > MAX_MOBILE_PHOTO_BYTES) {
+      return c.json({ error: 'photo_too_large' }, 413);
+    }
+    if (!isJpeg(rawBytes)) {
+      return c.json({ error: 'invalid_jpeg' }, 400);
+    }
+
+    const beforeLookIdRaw = typeof body.beforeLookId === 'string' ? body.beforeLookId.trim() : '';
+    let beforeLook: LookRecord | null = null;
+    if (beforeLookIdRaw) {
+      beforeLook = await ctx.deps.repo.getLook(ctx.tenant.tenantId, beforeLookIdRaw);
+      if (!beforeLook) {
+        return c.json({ error: 'before_look_not_found' }, 404);
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const monthlyCount = await ctx.deps.repo.countMonthlyLooks(ctx.tenant.tenantId, nowIso.slice(0, 7));
+    if (monthlyCount >= ctx.tenant.monthlyLookLimit) {
+      return c.json({ error: 'monthly_limit_reached', limit: ctx.tenant.monthlyLookLimit }, 429);
+    }
+
+    const cleanBytes = stripJpegExif(rawBytes);
+    const sha = await sha256Hex(cleanBytes);
+
+    // Locale-aware SHA-256 idempotency dedup ($0 on repeat upload)
+    const duplicate = await ctx.deps.repo.findPhotoBySha256(ctx.tenant.tenantId, sha);
+    if (duplicate && !beforeLook) {
+      const existingLook = await ctx.deps.repo.getLook(ctx.tenant.tenantId, duplicate.lookId);
+      if (existingLook && doesCritiqueMatchLocale(existingLook.review, ctx.tenant.locale)) {
+        const photoUrls = await signLookPhotoUrls(
+          ctx.tenant.tenantId,
+          existingLook.photoIds,
+          c.env.MEDIA_SIGNING_SECRET
+        );
+        return c.json({
+          look: { ...existingLook, photoUrls },
+          items: [],
+          dedupHit: true,
+          beforeLookId: null,
+        });
+      }
+    }
+
+    // Hard per-user anti-abuse gate BEFORE consuming hourly rate limit or writing R2
+    try {
+      await ctx.deps.gateway.assertUserWithinHardLimits(ctx.tgHash, nowIso);
+    } catch (err) {
+      if (err instanceof UserQuotaExceededError) {
+        await ctx.deps.repo.recordProductEvent({
+          tenantHash: ctx.tgHash,
+          eventName: 'user_quota_exceeded',
+          featureFlags: { metric: err.metric, current: err.current, limit: err.limit, source: ctx.authSource },
+          nowIso,
+        });
+        return c.json(
+          { error: 'user_quota_exceeded', metric: err.metric, current: err.current, limit: err.limit },
+          429
+        );
+      }
+      throw err;
+    }
+
+    const hourlyLimit = Math.max(1, Number(c.env.HOURLY_PHOTO_LIMIT ?? 5));
+    const { bucketKey, expiresAtIso } = buildHourlyPhotoBucket(nowIso);
+    const rate = await ctx.deps.repo.checkAndConsumeRateLimit({
+      tenantId: ctx.tenant.tenantId,
+      bucketKey,
+      limit: hourlyLimit,
+      expiresAtIso,
+    });
+    if (!rate.allowed) {
+      await ctx.deps.repo.recordProductEvent({
+        tenantHash: ctx.tgHash,
+        eventName: 'rate_limit_hit',
+        featureFlags: { bucket: 'hourly_photo', limit: rate.limit, currentCount: rate.currentCount, source: ctx.authSource },
+        nowIso,
+      });
+      return c.json({ error: 'hourly_rate_limit_reached', limit: rate.limit }, 429);
+    }
+
+    const r2Key = `tenants/${ctx.tenant.tenantId}/photos/${sha.slice(0, 24)}.jpg`;
+    await c.env.MEDIA.put(r2Key, cleanBytes, { httpMetadata: { contentType: 'image/jpeg' } });
+
+    const [wardrobe, recentLooks, overlay] = await Promise.all([
+      ctx.deps.repo.listWardrobe(ctx.tenant.tenantId),
+      ctx.deps.repo.listLooks(ctx.tenant.tenantId, 5),
+      ctx.deps.repo.getStyleOverlay(ctx.tenant.tenantId),
+    ]);
+    const effectiveOccasion = (typeof body.occasion === 'string' ? body.occasion.trim().slice(0, 200) : '') || beforeLook?.occasion || '';
+    const width =
+      typeof body.width === 'number' && Number.isFinite(body.width) && body.width > 0
+        ? Math.min(10000, Math.floor(body.width))
+        : 0;
+    const height =
+      typeof body.height === 'number' && Number.isFinite(body.height) && body.height > 0
+        ? Math.min(10000, Math.floor(body.height))
+        : 0;
+
+    const sessionId = `ses_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    try {
+      const analysis = await ctx.deps.gateway.analyzeMorningSelfie({
+        tenantHash: ctx.tgHash,
+        sessionId,
+        imageBase64Jpeg: bytesToBase64(cleanBytes),
+        occasion: effectiveOccasion,
+        wardrobe,
+        recentLooks,
+        overlay: overlay?.compiledRules ?? null,
+        locale: ctx.tenant.locale,
+        beforeLook,
+        nowIso,
+      });
+
+      const saved = await ctx.deps.repo.saveLookWithPhotoAndItems({
+        tenantId: ctx.tenant.tenantId,
+        occasion: effectiveOccasion,
+        verdict: analysis.verdict,
+        promptVersion: analysis.promptVersion,
+        overlayVersion: overlay?.version ?? 0,
+        photo: { r2Key, sha256: sha, width, height },
+        detectedGarments: analysis.detectedGarments,
+        nowIso,
+      });
+
+      await ctx.deps.repo.recordProductEvent({
+        tenantHash: ctx.tgHash,
+        eventName: 'first_feedback_or_look_completed',
+        promptVersion: analysis.promptVersion,
+        featureFlags: {
+          source: ctx.authSource,
+          locale: ctx.tenant.locale,
+          lookId: saved.look.lookId,
+          ...(beforeLook ? { afterCheckOf: beforeLook.lookId } : {}),
+        },
+        nowIso,
+      });
+
+      if (beforeLook) {
+        const scoreDelta =
+          beforeLook.score !== null && analysis.verdict.score !== null
+            ? analysis.verdict.score - beforeLook.score
+            : null;
+        await ctx.deps.repo.recordProductEvent({
+          tenantHash: ctx.tgHash,
+          eventName: 'after_check_completed',
+          promptVersion: analysis.promptVersion,
+          featureFlags: {
+            source: ctx.authSource,
+            beforeLookId: beforeLook.lookId,
+            afterLookId: saved.look.lookId,
+            beforeScore: beforeLook.score,
+            afterScore: analysis.verdict.score,
+            scoreDelta,
+            locale: ctx.tenant.locale,
+          },
+          nowIso,
+        });
+      }
+
+      const photoUrls = await signLookPhotoUrls(ctx.tenant.tenantId, saved.look.photoIds, c.env.MEDIA_SIGNING_SECRET);
+      return c.json(
+        {
+          look: { ...saved.look, photoUrls },
+          items: saved.items,
+          dedupHit: false,
+          beforeLookId: beforeLook?.lookId ?? null,
+        },
+        201
+      );
+    } catch (err) {
+      if (err instanceof BudgetKillSwitchError) {
+        return c.json({ error: 'budget_kill_switch' }, 503);
+      }
+      if (err instanceof UserQuotaExceededError) {
+        await ctx.deps.repo.recordProductEvent({
+          tenantHash: ctx.tgHash,
+          eventName: 'user_quota_exceeded',
+          featureFlags: { metric: err.metric, current: err.current, limit: err.limit, source: ctx.authSource },
+          nowIso,
+        });
+        return c.json(
+          { error: 'user_quota_exceeded', metric: err.metric, current: err.current, limit: err.limit },
+          429
+        );
+      }
+      throw err;
+    }
+  });
+
+  app.post('/api/me/looks/:lookId/ask', async (c) => {
+    const ctx = await requireMiniAppTenant(c);
+    if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
+    const isAdmin = ctx.tgUserId !== null && isAdminTelegramUser(ctx.tgUserId, c.env);
+    if (c.env.INVITE_ONLY_MODE === 'true' && !ctx.tenant.inviteCodeUsed && !isAdmin) {
+      return c.json({ error: 'invite_required' }, 403);
+    }
+    if (c.env.REQUIRE_LEGAL_CONSENT !== 'false' && !ctx.deps.repo.hasAcceptedLegal(ctx.tenant)) {
+      return c.json({ error: 'consent_required', legalVersionRequired: LEGAL_VERSION }, 403);
+    }
+
+    const body = (await c.req.json().catch(() => ({}))) as { question?: string };
+    const question = typeof body.question === 'string' ? body.question.trim() : '';
+    if (!question || question.length > 500) {
+      return c.json({ error: 'question required (1..500 chars)' }, 400);
+    }
+
+    const lookId = c.req.param('lookId');
+    const look = await ctx.deps.repo.getLook(ctx.tenant.tenantId, lookId);
+    if (!look) {
+      return c.json({ error: 'not_found' }, 404);
+    }
+
+    const nowIso = new Date().toISOString();
+    const [wardrobe, overlay] = await Promise.all([
+      ctx.deps.repo.listWardrobe(ctx.tenant.tenantId),
+      ctx.deps.repo.getStyleOverlay(ctx.tenant.tenantId),
+    ]);
+    const sessionId = `qa_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    try {
+      const qa = await ctx.deps.gateway.answerOutfitQuestion({
+        tenantHash: ctx.tgHash,
+        sessionId,
+        question,
+        lastLook: look,
+        wardrobe,
+        overlay: overlay?.compiledRules ?? null,
+        locale: ctx.tenant.locale,
+        nowIso,
+      });
+      if (!qa) {
+        return c.json({ error: 'assistant_unavailable' }, 503);
+      }
+      await ctx.deps.repo.recordProductEvent({
+        tenantHash: ctx.tgHash,
+        eventName: 'followup_question_answered',
+        featureFlags: { locale: ctx.tenant.locale, hasLastLook: true, source: ctx.authSource },
+        nowIso,
+      });
+      return c.json({ lookId: look.lookId, answer: qa.answer });
+    } catch (err) {
+      if (err instanceof UserQuotaExceededError) {
+        return c.json(
+          { error: 'user_quota_exceeded', metric: err.metric, current: err.current, limit: err.limit },
+          429
+        );
+      }
+      if (err instanceof BudgetKillSwitchError) {
+        return c.json({ error: 'budget_kill_switch' }, 503);
+      }
+      throw err;
+    }
+  });
+
+  app.post('/api/me/looks/:lookId/feedback', async (c) => {
+    const ctx = await requireMiniAppTenant(c);
+    if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
+    const lookId = c.req.param('lookId');
+    const look = await ctx.deps.repo.getLook(ctx.tenant.tenantId, lookId);
+    if (!look) return c.json({ error: 'not_found' }, 404);
+
+    const body = (await c.req.json().catch(() => ({}))) as { kind?: string };
+    const eventByKind: Record<string, string> = {
+      useful: 'probe_useful',
+      wrong_fact: 'hallucination_flag',
+      improved: 'after_check_improved',
+      same: 'after_check_not_improved',
+    };
+    const eventName = typeof body.kind === 'string' ? eventByKind[body.kind] : undefined;
+    if (!eventName) {
+      return c.json({ error: 'invalid_feedback_kind' }, 400);
+    }
+
+    await ctx.deps.repo.recordProductEvent({
+      tenantHash: ctx.tgHash,
+      eventName,
+      featureFlags: { lookId: look.lookId, source: ctx.authSource },
+    });
+    return c.json({ ok: true, lookId: look.lookId, kind: body.kind });
   });
 
   app.get('/api/me/wardrobe', async (c) => {
@@ -474,7 +934,8 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
   app.post('/api/me/style', async (c) => {
     const ctx = await requireMiniAppTenant(c);
     if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
-    if (c.env.INVITE_ONLY_MODE === 'true' && !ctx.tenant.inviteCodeUsed && !isAdminTelegramUser(ctx.tgUserId, c.env)) {
+    const isAdmin = ctx.tgUserId !== null && isAdminTelegramUser(ctx.tgUserId, c.env);
+    if (c.env.INVITE_ONLY_MODE === 'true' && !ctx.tenant.inviteCodeUsed && !isAdmin) {
       return c.json({ error: 'invite_required' }, 403);
     }
     if (c.env.REQUIRE_LEGAL_CONSENT !== 'false' && !ctx.deps.repo.hasAcceptedLegal(ctx.tenant)) {
