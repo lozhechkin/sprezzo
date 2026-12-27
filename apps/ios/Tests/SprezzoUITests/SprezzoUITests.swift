@@ -1,0 +1,80 @@
+import XCTest
+
+final class SprezzoUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private func captureScreenshot(named name: String, app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func test01OnboardingScreenLayoutAndPrivacyCopy() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitest-signed-out"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Sprezzo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["EXIF и GPS удаляются на iPhone до отправки"].exists)
+        captureScreenshot(named: "01-onboarding", app: app)
+    }
+
+    func test02SignedInUserJourneyAndAllCoreScreens() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitest-signed-in"]
+        app.launch()
+
+        // 1. Looks home feed
+        XCTAssertTrue(app.staticTexts["Наполнить шкаф из архива Фото"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Детали и вопрос"].waitForExistence(timeout: 5))
+        captureScreenshot(named: "02-looks-feed", app: app)
+
+        // 2. Look detail + follow-up Q&A + feedback
+        app.buttons["Детали и вопрос"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Детали образа"].waitForExistence(timeout: 5))
+
+        let qaInput = app.textFields["qa_input"]
+        if !qaInput.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(qaInput.waitForExistence(timeout: 5))
+        qaInput.tap()
+        qaInput.typeText("Do suede loafers work?\n")
+        app.buttons["qa_submit"].tap()
+
+        let answerText = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "лоферы")).firstMatch
+        XCTAssertTrue(answerText.waitForExistence(timeout: 5))
+        captureScreenshot(named: "03-look-detail-qa", app: app)
+
+        // 3. Transition to Step 6 Ghost Overlay Mirror Camera
+        let afterCheckBtn = app.buttons["Снять после правки (Ghost Overlay)"]
+        for _ in 0..<3 where !afterCheckBtn.isHittable {
+            app.swipeDown()
+        }
+        XCTAssertTrue(afterCheckBtn.waitForExistence(timeout: 5))
+        afterCheckBtn.tap()
+
+        XCTAssertTrue(app.navigationBars["До → После"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Прозрачность силуэта «До»"].waitForExistence(timeout: 5))
+        captureScreenshot(named: "04-mirror-camera-ghost", app: app)
+
+        // 4. Closet tab + 1-tap item confirmation
+        app.tabBars.buttons["Шкаф"].tap()
+        XCTAssertTrue(app.navigationBars["Шкаф"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Тёмно-синий структурный пиджак"].waitForExistence(timeout: 5))
+        if app.buttons["Подтвердить"].exists {
+            app.buttons["Подтвердить"].firstMatch.tap()
+        }
+        captureScreenshot(named: "05-closet", app: app)
+
+        // 5. On-device Photo Archive Outfit Scanner sheet
+        app.buttons["Найти образы в архиве Фото"].tap()
+        XCTAssertTrue(app.navigationBars["Поиск в архиве"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["100% локальный поиск на iPhone"].exists)
+        app.buttons["6 мес"].tap()
+        captureScreenshot(named: "06-archive-scan", app: app)
+    }
+}

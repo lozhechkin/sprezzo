@@ -180,6 +180,7 @@ struct LookDetailSheet: View {
 
             HStack(spacing: 8) {
                 TextField("Например: подойдут ли замшевые лоферы?", text: $questionText)
+                    .accessibilityIdentifier("qa_input")
                     .padding(12)
                     .frame(minHeight: SprezzoTheme.minTouchTarget)
                     .background(SprezzoTheme.surface)
@@ -204,6 +205,7 @@ struct LookDetailSheet: View {
                         .padding(.horizontal, 14)
                         .frame(minHeight: SprezzoTheme.minTouchTarget)
                 }
+                .accessibilityIdentifier("qa_submit")
                 .buttonStyle(.borderedProminent)
                 .tint(SprezzoTheme.ink)
                 .disabled(isAsking || questionText.trimmingCharacters(in: .whitespaces).isEmpty)
