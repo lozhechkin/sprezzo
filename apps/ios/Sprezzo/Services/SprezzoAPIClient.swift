@@ -5,6 +5,10 @@ enum SprezzoAPIError: Error, Equatable {
     case serverError(statusCode: Int, code: String)
 }
 
+private struct APIErrorBody: Decodable {
+    let error: String?
+}
+
 /// Async/await client for the Sprezzo Cloudflare Worker API (Bearer spz1.* session auth).
 final class SprezzoAPIClient {
     private let baseURL: URL
@@ -133,8 +137,7 @@ final class SprezzoAPIClient {
             throw SprezzoAPIError.invalidResponse
         }
         guard (200...299).contains(http.statusCode) else {
-            struct ErrBody: Decodable { let error: String? }
-            let errCode = (try? JSONDecoder().decode(ErrBody.self, from: data).error) ?? "http_\(http.statusCode)"
+            let errCode = (try? JSONDecoder().decode(APIErrorBody.self, from: data).error) ?? "http_\(http.statusCode)"
             throw SprezzoAPIError.serverError(statusCode: http.statusCode, code: errCode)
         }
         return try JSONDecoder().decode(T.self, from: data)
