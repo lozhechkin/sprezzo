@@ -66,6 +66,6 @@ Minimal additions required for non-Telegram clients:
 
 ## 5. Rollout Plan (TestFlight MVP)
 
-1. **Phase 1 (Current PR):** Blueprint + clean SwiftUI scaffold (`apps/ios/`).
-2. **Phase 2 (Backend Auth):** Add `POST /api/auth/apple`, `POST /api/me/looks/analyze`, and `POST /api/me/looks/:lookId/ask` with SQLite E2E tests.
-3. **Phase 3 (Xcode Cloud / Mac Build):** Wire `AVFoundation` mirror camera + `Vision` face blur + TestFlight beta to F&F cohort.
+1. **Phase 1 (Done · PR #44):** Blueprint + clean SwiftUI scaffold (`apps/ios/`).
+2. **Phase 2 (Done):** Backend `POST /api/auth/apple` (RS256 Apple JWKS + stateless `spz1.*` Bearer tokens), `POST /api/me/looks/analyze`, `POST /api/me/looks/:lookId/ask`, `POST /api/me/looks/:lookId/feedback`, `POST /api/me/invites/redeem`, on-device `ImagePrivacyProcessor.swift` (EXIF strip + Vision face blur), and full SQLite D1 E2E test suite (`tests/ios-api-auth-and-analyze.test.ts`).
+3. **Phase 3 (Xcode / Mac Build):** Wire live `AVFoundation` mirror camera + TestFlight beta to F&F cohort.

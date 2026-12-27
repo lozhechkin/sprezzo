@@ -16,6 +16,8 @@ export interface WorkerEnv {
   GEMINI_API_KEY?: string;
   AI_PROVIDER?: string;
   MEDIA_SIGNING_SECRET: string;
+  MOBILE_SESSION_SECRET?: string;
+  APPLE_BUNDLE_ID?: string;
   ADMIN_SECRET?: string;
   ADMIN_TELEGRAM_USER_IDS?: string;
   TELEGRAM_BOT_USERNAME?: string;

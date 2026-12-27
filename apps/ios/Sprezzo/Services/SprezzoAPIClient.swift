@@ -1,6 +1,11 @@
 import Foundation
 
-/// Minimal async/await client for the existing Sprezzo Cloudflare Worker API.
+enum SprezzoAPIError: Error, Equatable {
+    case invalidResponse
+    case serverError(statusCode: Int, code: String)
+}
+
+/// Async/await client for the Sprezzo Cloudflare Worker API (Bearer spz1.* session auth).
 final class SprezzoAPIClient {
     private let baseURL: URL
     private let session: URLSession
@@ -16,6 +21,66 @@ final class SprezzoAPIClient {
 
     func health() async throws -> HealthResponse {
         try await request(path: "/health", method: "GET")
+    }
+
+    func signInWithApple(identityToken: String, locale: String? = nil) async throws -> AuthSessionResponse {
+        struct Payload: Encodable {
+            let identityToken: String
+            let locale: String?
+        }
+        let body = try JSONEncoder().encode(Payload(identityToken: identityToken, locale: locale))
+        let res: AuthSessionResponse = try await request(path: "/api/auth/apple", method: "POST", body: body)
+        self.bearerToken = res.token
+        return res
+    }
+
+    func acceptConsent() async throws -> ConsentResponse {
+        struct Payload: Encodable { let accept: Bool }
+        let body = try JSONEncoder().encode(Payload(accept: true))
+        return try await request(path: "/api/me/consent", method: "POST", body: body)
+    }
+
+    func redeemInvite(code: String) async throws -> InviteRedeemResponse {
+        struct Payload: Encodable { let code: String }
+        let body = try JSONEncoder().encode(Payload(code: code))
+        return try await request(path: "/api/me/invites/redeem", method: "POST", body: body)
+    }
+
+    func analyzeLook(
+        jpegData: Data,
+        occasion: String = "",
+        beforeLookId: String? = nil,
+        width: Int? = nil,
+        height: Int? = nil
+    ) async throws -> AnalyzeLookResponse {
+        struct Payload: Encodable {
+            let imageBase64Jpeg: String
+            let occasion: String
+            let beforeLookId: String?
+            let width: Int?
+            let height: Int?
+        }
+        let payload = Payload(
+            imageBase64Jpeg: jpegData.base64EncodedString(),
+            occasion: occasion,
+            beforeLookId: beforeLookId,
+            width: width,
+            height: height
+        )
+        let body = try JSONEncoder().encode(payload)
+        return try await request(path: "/api/me/looks/analyze", method: "POST", body: body)
+    }
+
+    func askAboutLook(lookId: String, question: String) async throws -> AskLookResponse {
+        struct Payload: Encodable { let question: String }
+        let body = try JSONEncoder().encode(Payload(question: question))
+        return try await request(path: "/api/me/looks/\(lookId)/ask", method: "POST", body: body)
+    }
+
+    func sendLookFeedback(lookId: String, kind: LookFeedbackKind) async throws -> LookFeedbackResponse {
+        struct Payload: Encodable { let kind: LookFeedbackKind }
+        let body = try JSONEncoder().encode(Payload(kind: kind))
+        return try await request(path: "/api/me/looks/\(lookId)/feedback", method: "POST", body: body)
     }
 
     func fetchLooks() async throws -> [LookItem] {
@@ -43,8 +108,13 @@ final class SprezzoAPIClient {
         req.httpBody = body
 
         let (data, response) = try await session.data(for: req)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            throw URLError(.badServerResponse)
+        guard let http = response as? HTTPURLResponse else {
+            throw SprezzoAPIError.invalidResponse
+        }
+        guard (200...299).contains(http.statusCode) else {
+            struct ErrBody: Decodable { let error: String? }
+            let errCode = (try? JSONDecoder().decode(ErrBody.self, from: data).error) ?? "http_\(http.statusCode)"
+            throw SprezzoAPIError.serverError(statusCode: http.statusCode, code: errCode)
         }
         return try JSONDecoder().decode(T.self, from: data)
     }

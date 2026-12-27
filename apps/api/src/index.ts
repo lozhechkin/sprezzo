@@ -81,6 +81,7 @@ const app = createApp((env: WorkerEnv) => {
 
 export default app;
 export { createApp } from './miniapp-api.js';
+export * from './mobile-auth.js';
 export * from './telegram-auth.js';
 export * from './telegram-bot.js';
 export * from './i18n.js';
