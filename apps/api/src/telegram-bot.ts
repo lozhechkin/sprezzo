@@ -499,6 +499,14 @@ export async function handleTelegramUpdate(params: {
     }
 
     const { tenant } = await repo.getOrCreateTenantByHash(tgHash, nowIso, update.callback_query.from.language_code);
+    if (tenant.tgUserIdHash !== tgHash) {
+      const primaryBan = await repo.isUserBanned(tenant.tgUserIdHash);
+      if (primaryBan.banned) {
+        const mBanned = getBotMessages(tenant.locale);
+        await tg.answerCallbackQuery(update.callback_query.id, mBanned.bannedNotice);
+        return { ok: true, action: 'user_banned' };
+      }
+    }
     const m = getBotMessages(tenant.locale);
     const data = update.callback_query.data;
     const cbChatId = update.callback_query.message?.chat.id;
@@ -808,6 +816,14 @@ export async function handleTelegramUpdate(params: {
   }
 
   const { tenant, isNew } = await repo.getOrCreateTenantByHash(tgHash, nowIso, msg.from.language_code);
+  if (tenant.tgUserIdHash !== tgHash) {
+    const primaryBan = await repo.isUserBanned(tenant.tgUserIdHash);
+    if (primaryBan.banned) {
+      const mBanned = getBotMessages(tenant.locale);
+      await tg.sendMessage(chatId, mBanned.bannedNotice);
+      return { ok: true, action: 'user_banned' };
+    }
+  }
   const m = getBotMessages(tenant.locale);
 
   if (isNew && cmd !== '/start') {
@@ -1125,9 +1141,21 @@ export async function handleTelegramUpdate(params: {
 
   // 4f) Tier 0 ($0) Quick Help (/help) & Account Linking (/link)
   if (cmd === '/link') {
+    const hourPrefix = nowIso.slice(0, 13);
+    const expiresAtIso = new Date(Date.parse(`${hourPrefix}:00:00Z`) + 3600_000).toISOString();
+    const rate = await repo.checkAndConsumeRateLimit({
+      tenantId: tenant.tenantId,
+      bucketKey: `link_code_hour:${hourPrefix}`,
+      limit: 10,
+      expiresAtIso,
+    });
+    if (!rate.allowed) {
+      await tg.sendMessage(chatId, m.hourlyRateLimited(rate.limit));
+      return { ok: true, action: 'link_rate_limit_reached' };
+    }
     const link = await repo.createAccountLinkCode(tenant.tenantId, nowIso, 15);
     await repo.recordProductEvent({
-      tenantHash: tgHash,
+      tenantHash: tenant.tgUserIdHash,
       eventName: 'account_link_code_created',
       featureFlags: { source: 'bot', locale: tenant.locale },
       nowIso,

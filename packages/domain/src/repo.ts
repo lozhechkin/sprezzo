@@ -12,6 +12,7 @@ import {
   type LookRecord,
   type ReferralGraphSummary,
   type SqlDatabase,
+  type SqlStatement,
   type StyleOverlay,
   type StyleOverlayRules,
   type Tenant,
@@ -1313,9 +1314,14 @@ export class TenantScopedRepo {
     nowIso?: string;
   }): Promise<
     | { ok: true; tenant: Tenant; alreadyLinked: boolean; mergedLooks: number; mergedItems: number }
-    | { ok: false; reason: 'invalid' | 'expired' | 'banned' }
+    | { ok: false; reason: 'invalid' | 'expired' | 'banned' | 'already_linked_elsewhere' }
   > {
     const nowIso = params.nowIso ?? new Date().toISOString();
+    const aliasBan = await this.isUserBanned(params.aliasTenantHash);
+    if (aliasBan.banned) {
+      return { ok: false, reason: 'banned' };
+    }
+
     const normalized = normalizeAccountLinkCode(params.code);
     if (!normalized) return { ok: false, reason: 'invalid' };
 
@@ -1328,11 +1334,14 @@ export class TenantScopedRepo {
     if (!row) return { ok: false, reason: 'invalid' };
 
     const sourceTenantId = String(row.tenant_id);
-    // Strict one-time consumption immediately on lookup
-    await this.db
+    // Strict atomic one-time consumption (prevents concurrent replay TOCTOU)
+    const del = await this.db
       .prepare('DELETE FROM rate_limits WHERE tenant_id = ? AND bucket_key = ?')
       .bind(sourceTenantId, bucketKey)
       .run();
+    if (del.meta?.changes !== undefined && del.meta.changes === 0) {
+      return { ok: false, reason: 'invalid' };
+    }
 
     const expiresMs = Date.parse(String(row.expires_at ?? ''));
     if (!Number.isFinite(expiresMs) || expiresMs <= Date.parse(nowIso)) {
@@ -1366,13 +1375,18 @@ export class TenantScopedRepo {
     const oldTenantId = params.currentTenantId;
     const oldRow = await this.db
       .prepare(
-        `SELECT legal_version_accepted, legal_accepted_at, invite_code_used, invited_by_tenant_id
+        `SELECT tg_user_id_hash, legal_version_accepted, legal_accepted_at, invite_code_used, invited_by_tenant_id
          FROM tenants WHERE tenant_id = ? AND deleted_at IS NULL`
       )
       .bind(oldTenantId)
       .first<Record<string, unknown>>();
 
-    const [oldLooksCountRow, oldItemsRows, sourceCodesRows, sourceOverlayRow] = await Promise.all([
+    // Prevent a secondary aliased device from hijacking or orphaning its primary tenant into a third account
+    if (oldRow && String(oldRow.tg_user_id_hash) !== params.aliasTenantHash) {
+      return { ok: false, reason: 'already_linked_elsewhere' };
+    }
+
+    const [oldLooksCountRow, oldItemsRows, sourceCodesRows, priorAliases] = await Promise.all([
       this.db
         .prepare('SELECT COUNT(*) as cnt FROM looks WHERE tenant_id = ?')
         .bind(oldTenantId)
@@ -1386,37 +1400,54 @@ export class TenantScopedRepo {
         .bind(sourceTenantId)
         .all<Record<string, unknown>>(),
       this.db
-        .prepare('SELECT tenant_id FROM style_overlays WHERE tenant_id = ?')
-        .bind(sourceTenantId)
-        .first<Record<string, unknown>>(),
+        .prepare("SELECT bucket_key FROM rate_limits WHERE tenant_id = ? AND bucket_key LIKE 'alias_hash:%'")
+        .bind(oldTenantId)
+        .all<Record<string, unknown>>(),
     ]);
 
     const mergedLooks = Number(oldLooksCountRow?.cnt ?? 0);
     const mergedItems = oldItemsRows.results.length;
 
+    const stmts: SqlStatement[] = [];
+
     // Preserve legal consent & invite redemption if the secondary tenant already completed them
     if (oldRow?.legal_version_accepted && !sourceTenant.legalVersionAccepted) {
-      await this.db
-        .prepare('UPDATE tenants SET legal_version_accepted = ?, legal_accepted_at = ? WHERE tenant_id = ?')
-        .bind(String(oldRow.legal_version_accepted), oldRow.legal_accepted_at ? String(oldRow.legal_accepted_at) : nowIso, sourceTenantId)
-        .run();
+      stmts.push(
+        this.db
+          .prepare('UPDATE tenants SET legal_version_accepted = ?, legal_accepted_at = ? WHERE tenant_id = ?')
+          .bind(
+            String(oldRow.legal_version_accepted),
+            oldRow.legal_accepted_at ? String(oldRow.legal_accepted_at) : nowIso,
+            sourceTenantId
+          )
+      );
     }
     if (oldRow?.invite_code_used && !sourceTenant.inviteCodeUsed) {
-      await this.db
-        .prepare('UPDATE tenants SET invite_code_used = ?, invited_by_tenant_id = ? WHERE tenant_id = ?')
-        .bind(
-          String(oldRow.invite_code_used),
-          oldRow.invited_by_tenant_id ? String(oldRow.invited_by_tenant_id) : null,
-          sourceTenantId
-        )
-        .run();
+      const parentId =
+        oldRow.invited_by_tenant_id && String(oldRow.invited_by_tenant_id) !== sourceTenantId
+          ? String(oldRow.invited_by_tenant_id)
+          : null;
+      stmts.push(
+        this.db
+          .prepare('UPDATE tenants SET invite_code_used = ?, invited_by_tenant_id = ? WHERE tenant_id = ?')
+          .bind(String(oldRow.invite_code_used), parentId, sourceTenantId)
+      );
     }
 
+    // Re-point any tenants referred by oldTenantId before removing oldTenantId
+    stmts.push(
+      this.db
+        .prepare('UPDATE tenants SET invited_by_tenant_id = ? WHERE invited_by_tenant_id = ? AND tenant_id != ?')
+        .bind(sourceTenantId, oldTenantId, sourceTenantId)
+    );
+
     // Move looks, photos, feedback, and issued invites without touching R2 blobs
-    await this.db.prepare('UPDATE looks SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId).run();
-    await this.db.prepare('UPDATE look_photos SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId).run();
-    await this.db.prepare('UPDATE user_feedback SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId).run();
-    await this.db.prepare('UPDATE invites SET issuer_tenant_id = ? WHERE issuer_tenant_id = ?').bind(sourceTenantId, oldTenantId).run();
+    stmts.push(
+      this.db.prepare('UPDATE looks SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId),
+      this.db.prepare('UPDATE look_photos SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId),
+      this.db.prepare('UPDATE user_feedback SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId),
+      this.db.prepare('UPDATE invites SET issuer_tenant_id = ? WHERE issuer_tenant_id = ?').bind(sourceTenantId, oldTenantId)
+    );
 
     // Move wardrobe items resolving any UNIQUE(tenant_id, code) collisions deterministically
     const existingCodes = new Set(sourceCodesRows.results.map((r) => String(r.code)));
@@ -1430,49 +1461,62 @@ export class TenantScopedRepo {
         suffix++;
       }
       existingCodes.add(finalCode);
-      await this.db
-        .prepare('UPDATE wardrobe_items SET tenant_id = ?, code = ? WHERE item_id = ?')
-        .bind(sourceTenantId, finalCode, itemId)
-        .run();
+      stmts.push(
+        this.db
+          .prepare('UPDATE wardrobe_items SET tenant_id = ?, code = ? WHERE item_id = ?')
+          .bind(sourceTenantId, finalCode, itemId)
+      );
     }
-    await this.db.prepare('UPDATE look_items SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId).run();
+    stmts.push(
+      this.db.prepare('UPDATE look_items SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId)
+    );
 
-    if (!sourceOverlayRow) {
-      await this.db.prepare('UPDATE style_overlays SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId).run();
-    } else {
-      await this.db.prepare('DELETE FROM style_overlays WHERE tenant_id = ?').bind(oldTenantId).run();
-    }
+    // Race-safe style_overlays transfer (preserves sourceTenant's overlay if one already exists)
+    stmts.push(
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO style_overlays (tenant_id, version, raw_user_instruction, compiled_rules_json, tone_level, updated_at)
+           SELECT ?, version, raw_user_instruction, compiled_rules_json, tone_level, updated_at
+           FROM style_overlays WHERE tenant_id = ?`
+        )
+        .bind(sourceTenantId, oldTenantId),
+      this.db.prepare('DELETE FROM style_overlays WHERE tenant_id = ?').bind(oldTenantId)
+    );
 
-    // Re-point any prior alias_hash pointers from oldTenantId before removing oldTenantId
-    const priorAliases = await this.db
-      .prepare("SELECT bucket_key FROM rate_limits WHERE tenant_id = ? AND bucket_key LIKE 'alias_hash:%'")
-      .bind(oldTenantId)
-      .all<Record<string, unknown>>();
+    // Re-point any prior alias_hash pointers cleanly without leaving duplicate bucket_key rows
     for (const alias of priorAliases.results) {
-      await this.db
+      const key = String(alias.bucket_key);
+      stmts.push(
+        this.db.prepare('DELETE FROM rate_limits WHERE bucket_key = ?').bind(key),
+        this.db
+          .prepare(
+            `INSERT INTO rate_limits (tenant_id, bucket_key, count, expires_at)
+             VALUES (?, ?, 1, '9999-12-31T23:59:59.000Z')`
+          )
+          .bind(sourceTenantId, key)
+      );
+    }
+
+    const aliasBucketKey = `alias_hash:${params.aliasTenantHash}`;
+    stmts.push(
+      this.db.prepare('DELETE FROM rate_limits WHERE tenant_id = ?').bind(oldTenantId),
+      this.db.prepare('DELETE FROM tenants WHERE tenant_id = ?').bind(oldTenantId),
+      this.db.prepare('DELETE FROM rate_limits WHERE bucket_key = ?').bind(aliasBucketKey),
+      this.db
         .prepare(
           `INSERT INTO rate_limits (tenant_id, bucket_key, count, expires_at)
-           VALUES (?, ?, 1, '9999-12-31T23:59:59.000Z')
-           ON CONFLICT(tenant_id, bucket_key) DO NOTHING`
+           VALUES (?, ?, 1, '9999-12-31T23:59:59.000Z')`
         )
-        .bind(sourceTenantId, String(alias.bucket_key))
-        .run();
+        .bind(sourceTenantId, aliasBucketKey)
+    );
+
+    if (this.db.batch) {
+      await this.db.batch(stmts);
+    } else {
+      for (const s of stmts) {
+        await s.run();
+      }
     }
-
-    await this.db.prepare('DELETE FROM rate_limits WHERE tenant_id = ?').bind(oldTenantId).run();
-    await this.db.prepare('DELETE FROM tenants WHERE tenant_id = ?').bind(oldTenantId).run();
-
-    // Permanently bind aliasTenantHash to sourceTenantId (automatically wiped on hardDeleteTenant)
-    await this.db
-      .prepare(
-        `INSERT INTO rate_limits (tenant_id, bucket_key, count, expires_at)
-         VALUES (?, ?, 1, '9999-12-31T23:59:59.000Z')
-         ON CONFLICT(tenant_id, bucket_key) DO UPDATE SET
-           count = 1,
-           expires_at = '9999-12-31T23:59:59.000Z'`
-      )
-      .bind(sourceTenantId, `alias_hash:${params.aliasTenantHash}`)
-      .run();
 
     const refreshed = await this.db
       .prepare(

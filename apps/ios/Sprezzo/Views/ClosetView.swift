@@ -124,6 +124,7 @@ struct LinkTelegramAccountSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var code = ""
     @State private var successMessage: String?
+    @State private var localErrorMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -158,7 +159,7 @@ struct LinkTelegramAccountSheet: View {
                                 .stroke(SprezzoTheme.rule, lineWidth: 1)
                         )
 
-                    if let msg = successMessage ?? store.errorMessage {
+                    if let msg = successMessage ?? localErrorMessage {
                         Text(msg)
                             .font(.footnote)
                             .foregroundStyle(SprezzoTheme.ink)
@@ -172,12 +173,17 @@ struct LinkTelegramAccountSheet: View {
                     }
 
                     Button {
+                        successMessage = nil
+                        localErrorMessage = nil
+                        store.errorMessage = nil
                         Task {
                             if let res = await store.linkTelegramAccount(code: code) {
                                 successMessage = res.alreadyLinked
                                     ? "Аккаунты уже связаны."
                                     : "Готово! Шкаф и образы из @SprezzoBot объединены."
                                 code = ""
+                            } else {
+                                localErrorMessage = store.errorMessage ?? "Код связывания не подошёл или истёк."
                             }
                         }
                     } label: {
@@ -194,6 +200,11 @@ struct LinkTelegramAccountSheet: View {
             }
             .background(SprezzoTheme.paperBackground)
             .navigationTitle("Связать с Telegram")
+            .onAppear {
+                successMessage = nil
+                localErrorMessage = nil
+                store.errorMessage = nil
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Закрыть") { dismiss() }

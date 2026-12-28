@@ -244,6 +244,10 @@ final class AppSessionStore: ObservableObject {
                 return "Нужен F&F инвайт-код для доступа."
             case "hourly_rate_limit_reached":
                 return "Достигнут часовой лимит разборов — попробуй чуть позже."
+            case "link_rate_limit_reached":
+                return "Слишком много попыток связывания — попробуй через час."
+            case "already_linked_elsewhere":
+                return "Это устройство уже привязано к другому основному аккаунту Sprezzo."
             case "monthly_limit_reached", "user_quota_exceeded":
                 return "Достигнут лимит разборов по текущему тарифу."
             case "budget_kill_switch":

@@ -674,6 +674,7 @@ describe('iOS MVP Phase 2: Independent Auth + Direct Analyze + Q&A REST API', ()
       },
     };
 
+    const todayIso = new Date().toISOString();
     // 1. Telegram user accepts consent and analyzes an outfit in @SprezzoBot
     await handleTelegramUpdate({
       update: { update_id: 1, callback_query: { id: 'c1', from: { id: 7771 }, data: 'consent:accept' } },
@@ -682,7 +683,7 @@ describe('iOS MVP Phase 2: Independent Auth + Direct Analyze + Q&A REST API', ()
       gateway,
       media,
       tg,
-      nowIso: '2026-12-28T09:00:00Z',
+      nowIso: todayIso,
     });
     const tgPhotoRes = await handleTelegramUpdate({
       update: {
@@ -700,7 +701,7 @@ describe('iOS MVP Phase 2: Independent Auth + Direct Analyze + Q&A REST API', ()
       gateway,
       media,
       tg,
-      nowIso: '2026-12-28T09:01:00Z',
+      nowIso: todayIso,
     });
     expect(tgPhotoRes.action).toBe('look_analyzed');
 
@@ -712,7 +713,7 @@ describe('iOS MVP Phase 2: Independent Auth + Direct Analyze + Q&A REST API', ()
       gateway,
       media,
       tg,
-      nowIso: '2026-12-28T09:02:00Z',
+      nowIso: todayIso,
     });
     expect(linkCmdRes.action).toBe('account_link_code_created');
     const codeMatch = botReplies[botReplies.length - 1]!.match(/LNK-[A-Z0-9]{4}-[A-Z0-9]{4}/);
@@ -807,8 +808,50 @@ describe('iOS MVP Phase 2: Independent Auth + Direct Analyze + Q&A REST API', ()
     const reAuthBody = (await reAuthRes.json()) as { legalAccepted: boolean };
     expect(reAuthBody.legalAccepted).toBe(true);
 
-    // 7. Banning the primary Telegram user also blocks the linked iOS Apple account
+    // 6b. Secondary linked iOS device cannot hijack the primary Telegram tenant into a third tenant (409)
+    const thirdTenant = await repo.getOrCreateTenantByHash(await sha256Hex('tg:9999'));
+    const thirdLink = await repo.createAccountLinkCode(thirdTenant.tenant.tenantId);
+    const hijackRes = await app.request(
+      'http://localhost/api/me/link-account',
+      { method: 'POST', headers, body: JSON.stringify({ code: thirdLink.code }) },
+      env
+    );
+    expect(hijackRes.status).toBe(409);
+    expect(((await hijackRes.json()) as { error: string }).error).toBe('already_linked_elsewhere');
+
+    // 6c. Admin per-user hard quota override on primary Telegram tenant is enforced on linked iOS requests (canonical hash)
     const tgHash = await sha256Hex('tg:7771');
+    await repo.updateTenantLimitsByHash(tgHash, { dailyRequestLimit: 1 });
+    const quotaBlocked = await app.request(
+      'http://localhost/api/me/looks/analyze',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          imageBase64Jpeg: bytesToBase64(makeJpegWithExif([0x91, 0x92, 0x93, 0x94])),
+        }),
+      },
+      env
+    );
+    expect(quotaBlocked.status).toBe(429);
+    expect(((await quotaBlocked.json()) as { error: string }).error).toBe('user_quota_exceeded');
+
+    // 6d. Brute-force rate limit on /api/me/link-account (10 attempts/hour -> 429)
+    let hitLinkRateLimit = false;
+    for (let i = 0; i < 12; i++) {
+      const r = await app.request(
+        'http://localhost/api/me/link-account',
+        { method: 'POST', headers, body: JSON.stringify({ code: `LNK-0000-00${String(i).padStart(2, '0')}` }) },
+        env
+      );
+      if (r.status === 429) {
+        hitLinkRateLimit = true;
+        break;
+      }
+    }
+    expect(hitLinkRateLimit).toBe(true);
+
+    // 7. Banning the primary Telegram user also blocks the linked iOS Apple account
     await repo.banUser({ tgUserIdHash: tgHash, reason: 'policy', bannedBy: 'test' });
     const bannedIosRes = await app.request('http://localhost/api/me/looks', { headers }, env);
     expect(bannedIosRes.status).toBe(403);

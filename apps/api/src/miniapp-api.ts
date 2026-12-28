@@ -418,14 +418,27 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
         return { error: 'user_banned' as const, status: 403 as const };
       }
       const { tenant, isNew } = await deps.repo.getOrCreateTenantByHash(tgHash, undefined, tgUser.languageCode);
+      if (tenant.tgUserIdHash !== tgHash) {
+        const primaryBan = await deps.repo.isUserBanned(tenant.tgUserIdHash);
+        if (primaryBan.banned) {
+          return { error: 'user_banned' as const, status: 403 as const };
+        }
+      }
       if (isNew) {
         await deps.repo.recordProductEvent({
-          tenantHash: tgHash,
+          tenantHash: tenant.tgUserIdHash,
           eventName: 'onboarding_started',
           featureFlags: { source: 'miniapp', locale: tenant.locale },
         });
       }
-      return { tenant, tgHash, tgUserId: tgUser.id as number | null, authSource: 'miniapp' as const, deps };
+      return {
+        tenant,
+        tgHash: tenant.tgUserIdHash,
+        authHash: tgHash,
+        tgUserId: tgUser.id as number | null,
+        authSource: 'miniapp' as const,
+        deps,
+      };
     }
 
     const authHeader = (c.req.header('Authorization') ?? '').trim();
@@ -445,7 +458,14 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
           return { error: 'user_banned' as const, status: 403 as const };
         }
       }
-      return { tenant, tgHash: verified.tenantHash, tgUserId: null as number | null, authSource: 'ios' as const, deps };
+      return {
+        tenant,
+        tgHash: tenant.tgUserIdHash,
+        authHash: verified.tenantHash,
+        tgUserId: null as number | null,
+        authSource: 'ios' as const,
+        deps,
+      };
     }
 
     return { error: 'unauthorized' as const, status: 401 as const };
@@ -565,11 +585,24 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
   app.post('/api/me/link-code', async (c) => {
     const ctx = await requireMiniAppTenant(c);
     if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
-    const link = await ctx.deps.repo.createAccountLinkCode(ctx.tenant.tenantId);
+    const nowIso = new Date().toISOString();
+    const hourPrefix = nowIso.slice(0, 13);
+    const expiresAtIso = new Date(Date.parse(`${hourPrefix}:00:00Z`) + 3600_000).toISOString();
+    const rate = await ctx.deps.repo.checkAndConsumeRateLimit({
+      tenantId: ctx.tenant.tenantId,
+      bucketKey: `link_code_hour:${hourPrefix}`,
+      limit: 10,
+      expiresAtIso,
+    });
+    if (!rate.allowed) {
+      return c.json({ error: 'link_rate_limit_reached' }, 429);
+    }
+    const link = await ctx.deps.repo.createAccountLinkCode(ctx.tenant.tenantId, nowIso);
     await ctx.deps.repo.recordProductEvent({
       tenantHash: ctx.tgHash,
       eventName: 'account_link_code_created',
       featureFlags: { source: ctx.authSource },
+      nowIso,
     });
     return c.json(link, 201);
   });
@@ -577,6 +610,19 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
   app.post('/api/me/link-account', async (c) => {
     const ctx = await requireMiniAppTenant(c);
     if ('error' in ctx) return c.json({ error: ctx.error }, ctx.status);
+    const nowIso = new Date().toISOString();
+    const hourPrefix = nowIso.slice(0, 13);
+    const expiresAtIso = new Date(Date.parse(`${hourPrefix}:00:00Z`) + 3600_000).toISOString();
+    const rate = await ctx.deps.repo.checkAndConsumeRateLimit({
+      tenantId: ctx.tenant.tenantId,
+      bucketKey: `link_redeem_hour:${hourPrefix}`,
+      limit: 10,
+      expiresAtIso,
+    });
+    if (!rate.allowed) {
+      return c.json({ error: 'link_rate_limit_reached' }, 429);
+    }
+
     const body = (await c.req.json().catch(() => ({}))) as { code?: string };
     const code = typeof body.code === 'string' ? body.code.trim() : '';
     if (!code) return c.json({ error: 'code required' }, 400);
@@ -584,13 +630,15 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
     const res = await ctx.deps.repo.redeemAccountLinkCode({
       code,
       currentTenantId: ctx.tenant.tenantId,
-      aliasTenantHash: ctx.tgHash,
+      aliasTenantHash: ctx.authHash,
+      nowIso,
     });
     if (!res.ok) {
-      return c.json({ error: res.reason }, res.reason === 'banned' ? 403 : 400);
+      const status = res.reason === 'banned' ? 403 : res.reason === 'already_linked_elsewhere' ? 409 : 400;
+      return c.json({ error: res.reason }, status);
     }
     await ctx.deps.repo.recordProductEvent({
-      tenantHash: ctx.tgHash,
+      tenantHash: res.tenant.tgUserIdHash,
       eventName: 'account_linked',
       featureFlags: {
         source: ctx.authSource,
@@ -598,6 +646,7 @@ export function createApp(depsFactory: (env: WorkerEnv) => AppDependencies) {
         mergedLooks: res.mergedLooks,
         mergedItems: res.mergedItems,
       },
+      nowIso,
     });
     return c.json({
       ok: true,
