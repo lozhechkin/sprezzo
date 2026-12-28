@@ -79,6 +79,7 @@ export interface BotMessages {
   unrecognizedTextHint: string;
   styleToneLabel: (tone: string, strictness: string) => string;
   defaultTripOccasion: string;
+  linkCodeCreated: (code: string) => string;
 }
 
 export const BOT_MESSAGES: Record<Locale, BotMessages> = {
@@ -239,6 +240,14 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     photoError: (safeMsg) =>
       `Не удалось разобрать фото (${safeMsg}). Попробуй ещё раз чуть позже — ошибка зафиксирована в диагностике.`,
     defaultTripOccasion: 'поездка',
+    linkCodeCreated: (code) =>
+      [
+        `🔗 Одноразовый код для iPhone-приложения Sprezzo (действует 15 минут):`,
+        '',
+        `${code}`,
+        '',
+        'Открой Sprezzo на iPhone → «Шкаф» → «Связать с @SprezzoBot» и введи этот код — вся история образов и шкаф объединятся автоматически.',
+      ].join('\n'),
     quickOutfitBtn: '👔 Что надеть сегодня',
     quickDigestBtn: '📊 Итоги недели',
     questionFallback: (hasLastLook, lastTip) =>
@@ -423,6 +432,14 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     photoError: (safeMsg) =>
       `Could not analyze this photo (${safeMsg}). Please try again later — the error has been logged.`,
     defaultTripOccasion: 'trip',
+    linkCodeCreated: (code) =>
+      [
+        `🔗 One-time link code for the Sprezzo iPhone app (valid for 15 minutes):`,
+        '',
+        `${code}`,
+        '',
+        'Open Sprezzo on iPhone → Closet → “Link with @SprezzoBot” and enter this code to sync your looks and wardrobe.',
+      ].join('\n'),
     quickOutfitBtn: '👔 What to wear today',
     quickDigestBtn: '📊 Weekly digest',
     questionFallback: (hasLastLook, lastTip) =>
@@ -594,6 +611,14 @@ export const BOT_MESSAGES: Record<Locale, BotMessages> = {
     photoError: (safeMsg) =>
       `Foto konnte nicht analysiert werden (${safeMsg}). Bitte versuche es später erneut — der Fehler wurde protokolliert.`,
     defaultTripOccasion: 'Reise',
+    linkCodeCreated: (code) =>
+      [
+        `🔗 Einmal-Code für die Sprezzo iPhone-App (15 Minuten gültig):`,
+        '',
+        `${code}`,
+        '',
+        'Öffne Sprezzo auf dem iPhone → Schrank → „Mit @SprezzoBot verbinden“ und gib diesen Code ein — alle Looks und Teile werden synchronisiert.',
+      ].join('\n'),
     quickOutfitBtn: '👔 Was heute anziehen',
     quickDigestBtn: '📊 Wochenüberblick',
     questionFallback: (hasLastLook, lastTip) =>

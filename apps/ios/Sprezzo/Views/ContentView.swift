@@ -100,28 +100,30 @@ struct LooksHomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Наполнить шкаф из архива Фото")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(SprezzoTheme.ink)
-                        Text("iPhone локально найдёт твои образы в полный рост — без загрузки всей галереи.")
-                            .font(.footnote)
-                            .foregroundStyle(SprezzoTheme.inkMuted)
-                        Button(action: onOpenArchiveSearch) {
-                            Text("Найти образы в архиве")
-                                .font(.subheadline.weight(.medium))
-                                .frame(maxWidth: .infinity, minHeight: SprezzoTheme.minTouchTarget)
+                    if store.looks.count < 3 {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Наполнить шкаф из архива Фото")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(SprezzoTheme.ink)
+                            Text("iPhone локально найдёт твои образы в полный рост — без загрузки всей галереи.")
+                                .font(.footnote)
+                                .foregroundStyle(SprezzoTheme.inkMuted)
+                            Button(action: onOpenArchiveSearch) {
+                                Text("Найти образы в архиве")
+                                    .font(.subheadline.weight(.medium))
+                                    .frame(maxWidth: .infinity, minHeight: SprezzoTheme.minTouchTarget)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(SprezzoTheme.brass)
                         }
-                        .buttonStyle(.bordered)
-                        .tint(SprezzoTheme.brass)
+                        .padding(16)
+                        .background(SprezzoTheme.surface)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
+                                .stroke(SprezzoTheme.rule, lineWidth: 1)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
                     }
-                    .padding(16)
-                    .background(SprezzoTheme.surface)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
-                            .stroke(SprezzoTheme.rule, lineWidth: 1)
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
 
                     if store.looks.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {

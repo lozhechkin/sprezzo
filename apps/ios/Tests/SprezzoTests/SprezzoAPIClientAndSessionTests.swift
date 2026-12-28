@@ -256,4 +256,32 @@ final class SprezzoAPIClientAndSessionTests: XCTestCase {
         XCTAssertNil(look)
         XCTAssertTrue(store.errorMessage?.contains("часовой лимит") == true)
     }
+
+    func testLinkTelegramAccountMergesAndRefreshesProfile() async {
+        StubURLProtocol.handler = { req, _ in
+            switch (req.httpMethod ?? "GET", req.url?.path ?? "") {
+            case ("POST", "/api/me/link-account"):
+                return (200, Data(#"{"ok":true,"alreadyLinked":false,"mergedLooks":1,"mergedItems":2,"locale":"ru","legalAccepted":true}"#.utf8))
+            case ("GET", "/api/me/profile"):
+                return (200, Data(#"{"locale":"ru","localeExplicit":true,"plan":"tester","inviteQuota":3,"inviteCodeUsed":null,"legalVersionRequired":"2026-12-16","legalAccepted":true,"legalAcceptedAt":"2026-12-28T09:00:00Z"}"#.utf8))
+            case ("GET", "/api/me/looks"):
+                return (200, Data(#"{"looks":[]}"#.utf8))
+            case ("GET", "/api/me/wardrobe"):
+                return (200, Data(#"{"items":[]}"#.utf8))
+            default:
+                return (404, Data(#"{"error":"not_found"}"#.utf8))
+            }
+        }
+        let client = SprezzoAPIClient(
+            baseURL: URL(string: "https://sprezzo-api.example.test")!,
+            session: makeStubbedSession()
+        )
+        client.bearerToken = "spz1.a.b"
+        let store = AppSessionStore(apiClient: client)
+
+        let res = await store.linkTelegramAccount(code: "LNK-AB12-CD34")
+        XCTAssertEqual(res?.ok, true)
+        XCTAssertEqual(res?.mergedLooks, 1)
+        XCTAssertEqual(store.gateState, .ready)
+    }
 }

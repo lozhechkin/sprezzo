@@ -1123,7 +1123,19 @@ export async function handleTelegramUpdate(params: {
     return { ok: true, action: 'style_shown_custom' };
   }
 
-  // 4f) Tier 0 ($0) Quick Help (/help)
+  // 4f) Tier 0 ($0) Quick Help (/help) & Account Linking (/link)
+  if (cmd === '/link') {
+    const link = await repo.createAccountLinkCode(tenant.tenantId, nowIso, 15);
+    await repo.recordProductEvent({
+      tenantHash: tgHash,
+      eventName: 'account_link_code_created',
+      featureFlags: { source: 'bot', locale: tenant.locale },
+      nowIso,
+    });
+    await tg.sendMessage(chatId, m.linkCodeCreated(link.code));
+    return { ok: true, action: 'account_link_code_created' };
+  }
+
   if (cmd === '/help') {
     await tg.sendMessage(chatId, m.helpText);
     return { ok: true, action: 'help_sent' };

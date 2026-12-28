@@ -166,6 +166,23 @@ final class AppSessionStore: ObservableObject {
         }
     }
 
+    func linkTelegramAccount(code: String) async -> LinkAccountResponse? {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+
+        do {
+            let result = try await apiClient.linkAccount(code: trimmed)
+            await refreshProfileAndData()
+            return result
+        } catch {
+            errorMessage = readableError(error, fallback: "Код связывания не подошёл или истёк.")
+            return nil
+        }
+    }
+
     func askAboutLook(lookId: String, question: String) async -> String? {
         let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
