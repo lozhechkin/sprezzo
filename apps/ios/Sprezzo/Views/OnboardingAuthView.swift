@@ -4,6 +4,7 @@ import SwiftUI
 struct OnboardingAuthView: View {
     @ObservedObject var store: AppSessionStore
     @State private var inviteCode = ""
+    @State private var showLinkTelegramSheet = false
 
     var body: some View {
         NavigationStack {
@@ -85,6 +86,16 @@ struct OnboardingAuthView: View {
                             .buttonStyle(.borderedProminent)
                             .tint(SprezzoTheme.ink)
                             .disabled(store.isBusy || inviteCode.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                            Button {
+                                showLinkTelegramSheet = true
+                            } label: {
+                                Text("Уже есть @SprezzoBot? Связать по /link")
+                                    .font(.footnote.weight(.medium))
+                                    .frame(maxWidth: .infinity, minHeight: SprezzoTheme.minTouchTarget)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(SprezzoTheme.brass)
                         }
 
                     case .needsConsent:
@@ -120,6 +131,9 @@ struct OnboardingAuthView: View {
                 .padding(20)
             }
             .background(SprezzoTheme.paperBackground)
+            .sheet(isPresented: $showLinkTelegramSheet) {
+                LinkTelegramAccountSheet(store: store)
+            }
         }
     }
 

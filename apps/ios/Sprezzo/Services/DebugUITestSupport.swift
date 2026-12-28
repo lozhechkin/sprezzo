@@ -131,6 +131,9 @@ final class UITestStubURLProtocol: URLProtocol {
             Self.confirmedIds.insert("itm_ui_1")
             status = 200
             json = #"{"ok":true}"#
+        case ("POST", "/api/me/link-account"):
+            status = 200
+            json = #"{"ok":true,"alreadyLinked":false,"mergedLooks":1,"mergedItems":2,"locale":"ru","legalAccepted":true}"#
         default:
             status = 200
             json = #"{"ok":true}"#

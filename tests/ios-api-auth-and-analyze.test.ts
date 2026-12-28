@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sha256Hex, TenantScopedRepo } from '@sprezzo/domain';
 import { MockModelProvider, ProductAIGateway } from '@sprezzo/ai-gateway';
 import { createApp } from '../apps/api/src/miniapp-api.js';
+import { handleTelegramUpdate, type TelegramClient } from '../apps/api/src/telegram-bot.js';
 import {
   resetAppleJwksCacheForTests,
   signMobileSessionToken,
@@ -653,5 +654,206 @@ describe('iOS MVP Phase 2: Independent Auth + Direct Analyze + Q&A REST API', ()
     );
     expect(thirdArchive.status).toBe(429);
     expect(((await thirdArchive.json()) as { error: string }).error).toBe('hourly_rate_limit_reached');
+  });
+
+  it('links @SprezzoBot and iOS Sign in with Apple accounts via one-time /link code, merges looks/wardrobe without collisions, and enforces primary bans', async () => {
+    const db = createSqliteD1();
+    const repo = new TenantScopedRepo(db);
+    const gateway = new ProductAIGateway(new MockModelProvider(), repo);
+    const media = createInMemoryR2();
+    const env = makeEnv(db, media);
+
+    const botReplies: string[] = [];
+    const tg: TelegramClient = {
+      async sendMessage(_chatId, text) {
+        botReplies.push(text);
+      },
+      async answerCallbackQuery() {},
+      async downloadPhotoBytes() {
+        return makeJpegWithExif([0x71, 0x72, 0x73, 0x74]);
+      },
+    };
+
+    const todayIso = new Date().toISOString();
+    // 1. Telegram user accepts consent and analyzes an outfit in @SprezzoBot
+    await handleTelegramUpdate({
+      update: { update_id: 1, callback_query: { id: 'c1', from: { id: 7771 }, data: 'consent:accept' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: todayIso,
+    });
+    const tgPhotoRes = await handleTelegramUpdate({
+      update: {
+        update_id: 2,
+        message: {
+          message_id: 2,
+          from: { id: 7771 },
+          chat: { id: 7771 },
+          photo: [{ file_id: 'tg_f1', width: 800, height: 1200, file_size: 1000 }],
+          caption: 'telegram look',
+        },
+      },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: todayIso,
+    });
+    expect(tgPhotoRes.action).toBe('look_analyzed');
+
+    // 2. Telegram user runs /link -> receives LNK-XXXX-XXXX code
+    const linkCmdRes = await handleTelegramUpdate({
+      update: { update_id: 3, message: { message_id: 3, from: { id: 7771 }, chat: { id: 7771 }, text: '/link' } },
+      env,
+      repo,
+      gateway,
+      media,
+      tg,
+      nowIso: todayIso,
+    });
+    expect(linkCmdRes.action).toBe('account_link_code_created');
+    const codeMatch = botReplies[botReplies.length - 1]!.match(/LNK-[A-Z0-9]{4}-[A-Z0-9]{4}/);
+    expect(codeMatch).not.toBeNull();
+    const linkCode = codeMatch![0]!;
+
+    // 3. iOS user signs in with Apple and analyzes 1 look before linking (creating colliding wardrobe codes)
+    const app = createApp(() => ({
+      repo,
+      gateway,
+      telegramClient: tg,
+      appleVerifier: async (t) => (t === 'apple-link-user' ? { sub: 'sub-link-ios-1' } : null),
+    }));
+
+    const authRes = await app.request(
+      'http://localhost/api/auth/apple',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identityToken: 'apple-link-user', locale: 'ru' }),
+      },
+      env
+    );
+    const { token } = (await authRes.json()) as { token: string };
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    await app.request(
+      'http://localhost/api/me/consent',
+      { method: 'POST', headers, body: JSON.stringify({ accept: true }) },
+      env
+    );
+    const iosLookRes = await app.request(
+      'http://localhost/api/me/looks/analyze',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          imageBase64Jpeg: bytesToBase64(makeJpegWithExif([0x81, 0x82, 0x83, 0x84])),
+          occasion: 'ios look',
+        }),
+      },
+      env
+    );
+    expect(iosLookRes.status).toBe(201);
+
+    // 4. iOS user redeems /link code -> merges cleanly into Telegram tenant
+    const redeemRes = await app.request(
+      'http://localhost/api/me/link-account',
+      { method: 'POST', headers, body: JSON.stringify({ code: linkCode }) },
+      env
+    );
+    expect(redeemRes.status).toBe(200);
+    const redeemBody = (await redeemRes.json()) as {
+      ok: boolean;
+      alreadyLinked: boolean;
+      mergedLooks: number;
+      mergedItems: number;
+    };
+    expect(redeemBody.ok).toBe(true);
+    expect(redeemBody.alreadyLinked).toBe(false);
+    expect(redeemBody.mergedLooks).toBe(1);
+    expect(redeemBody.mergedItems).toBeGreaterThanOrEqual(1);
+
+    // Code is strictly one-time
+    const replayRes = await app.request(
+      'http://localhost/api/me/link-account',
+      { method: 'POST', headers, body: JSON.stringify({ code: linkCode }) },
+      env
+    );
+    expect(replayRes.status).toBe(400);
+
+    // 5. iOS now sees BOTH Telegram & iOS looks and can fetch the Telegram R2 photo via signed URL
+    const looksRes = await app.request('http://localhost/api/me/looks', { headers }, env);
+    expect(looksRes.status).toBe(200);
+    const looksBody = (await looksRes.json()) as { looks: Array<{ occasion: string; photoUrls: string[] }> };
+    expect(looksBody.looks.length).toBe(2);
+    const tgLook = looksBody.looks.find((l) => l.occasion === 'telegram look');
+    expect(tgLook).toBeDefined();
+    const tgMediaRes = await app.request(`http://localhost${tgLook!.photoUrls[0]}`, {}, env);
+    expect(tgMediaRes.status).toBe(200);
+
+    // 6. Future Sign in with Apple resolves into the linked Telegram tenant
+    const reAuthRes = await app.request(
+      'http://localhost/api/auth/apple',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identityToken: 'apple-link-user', locale: 'ru' }),
+      },
+      env
+    );
+    expect(reAuthRes.status).toBe(200);
+    const reAuthBody = (await reAuthRes.json()) as { legalAccepted: boolean };
+    expect(reAuthBody.legalAccepted).toBe(true);
+
+    // 6b. Secondary linked iOS device cannot hijack the primary Telegram tenant into a third tenant (409)
+    const thirdTenant = await repo.getOrCreateTenantByHash(await sha256Hex('tg:9999'));
+    const thirdLink = await repo.createAccountLinkCode(thirdTenant.tenant.tenantId);
+    const hijackRes = await app.request(
+      'http://localhost/api/me/link-account',
+      { method: 'POST', headers, body: JSON.stringify({ code: thirdLink.code }) },
+      env
+    );
+    expect(hijackRes.status).toBe(409);
+    expect(((await hijackRes.json()) as { error: string }).error).toBe('already_linked_elsewhere');
+
+    // 6c. Admin per-user hard quota override on primary Telegram tenant is enforced on linked iOS requests (canonical hash)
+    const tgHash = await sha256Hex('tg:7771');
+    await repo.updateTenantLimitsByHash(tgHash, { dailyRequestLimit: 1 });
+    const quotaBlocked = await app.request(
+      'http://localhost/api/me/looks/analyze',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          imageBase64Jpeg: bytesToBase64(makeJpegWithExif([0x91, 0x92, 0x93, 0x94])),
+        }),
+      },
+      env
+    );
+    expect(quotaBlocked.status).toBe(429);
+    expect(((await quotaBlocked.json()) as { error: string }).error).toBe('user_quota_exceeded');
+
+    // 6d. Brute-force rate limit on /api/me/link-account (10 attempts/hour -> 429)
+    let hitLinkRateLimit = false;
+    for (let i = 0; i < 12; i++) {
+      const r = await app.request(
+        'http://localhost/api/me/link-account',
+        { method: 'POST', headers, body: JSON.stringify({ code: `LNK-0000-00${String(i).padStart(2, '0')}` }) },
+        env
+      );
+      if (r.status === 429) {
+        hitLinkRateLimit = true;
+        break;
+      }
+    }
+    expect(hitLinkRateLimit).toBe(true);
+
+    // 7. Banning the primary Telegram user also blocks the linked iOS Apple account
+    await repo.banUser({ tgUserIdHash: tgHash, reason: 'policy', bannedBy: 'test' });
+    const bannedIosRes = await app.request('http://localhost/api/me/looks', { headers }, env);
+    expect(bannedIosRes.status).toBe(403);
   });
 });

@@ -85,5 +85,19 @@ final class SprezzoUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["100% локальный поиск на iPhone"].exists)
         app.buttons["6 мес"].tap()
         captureScreenshot(named: "06-archive-scan", app: app)
+
+        // 6. Close Archive sheet and verify Link with @SprezzoBot sheet
+        app.buttons["Закрыть"].tap()
+        let openLinkBtn = app.buttons["open_link_telegram_sheet"]
+        XCTAssertTrue(openLinkBtn.waitForExistence(timeout: 5))
+        openLinkBtn.tap()
+        XCTAssertTrue(app.navigationBars["Связать с Telegram"].waitForExistence(timeout: 5))
+        let linkInput = app.textFields["link_code_input"]
+        XCTAssertTrue(linkInput.waitForExistence(timeout: 5))
+        linkInput.tap()
+        linkInput.typeText("LNK-AB12-CD34\n")
+        app.buttons["link_code_submit"].tap()
+        XCTAssertTrue(app.staticTexts["Готово! Шкаф и образы из @SprezzoBot объединены."].waitForExistence(timeout: 5))
+        captureScreenshot(named: "07-link-telegram", app: app)
     }
 }

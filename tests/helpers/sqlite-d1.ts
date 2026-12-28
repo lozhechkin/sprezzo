@@ -45,6 +45,20 @@ export function createSqliteD1(): SqlDatabase {
       };
       return stmt;
     },
+    async batch(statements: SqlStatement[]): Promise<unknown[]> {
+      const results: unknown[] = [];
+      sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        for (const stmt of statements) {
+          results.push(await stmt.run());
+        }
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (err) {
+        sqlite.exec('ROLLBACK');
+        throw err;
+      }
+    },
   };
 }
 

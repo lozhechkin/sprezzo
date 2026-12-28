@@ -120,3 +120,12 @@ struct DeleteAccountResponse: Codable, Equatable {
     let ok: Bool
     let deletedPhotos: Int
 }
+
+struct LinkAccountResponse: Codable, Equatable {
+    let ok: Bool
+    let alreadyLinked: Bool
+    let mergedLooks: Int
+    let mergedItems: Int
+    let locale: String
+    let legalAccepted: Bool
+}

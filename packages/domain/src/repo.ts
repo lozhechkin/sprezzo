@@ -1,3 +1,4 @@
+import { sha256Hex } from './exif.js';
 import { LEGAL_VERSION } from './legal.js';
 import {
   normalizeLocale,
@@ -11,6 +12,7 @@ import {
   type LookRecord,
   type ReferralGraphSummary,
   type SqlDatabase,
+  type SqlStatement,
   type StyleOverlay,
   type StyleOverlayRules,
   type Tenant,
@@ -41,6 +43,20 @@ function generateInviteCode(): string {
     out += INVITE_ALPHABET[bytes[i]! % INVITE_ALPHABET.length];
   }
   return out;
+}
+
+function generateAccountLinkCode(): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let raw = '';
+  for (let i = 0; i < bytes.length; i++) {
+    raw += INVITE_ALPHABET[bytes[i]! % INVITE_ALPHABET.length];
+  }
+  return `LNK-${raw.slice(0, 4)}-${raw.slice(4, 8)}`;
+}
+
+function normalizeAccountLinkCode(raw: string): string {
+  return raw.trim().toUpperCase().replace(/\s+/g, '');
 }
 
 export const DEFAULT_OVERLAY_RULES: StyleOverlayRules = {
@@ -88,8 +104,26 @@ export class TenantScopedRepo {
       .bind(tgUserIdHash)
       .first<Record<string, unknown>>();
 
-    if (existing) {
-      const tenant = this.mapTenantRow(existing);
+    const resolvedRow =
+      existing ??
+      (await this.db
+        .prepare(
+          `SELECT t.tenant_id, t.tg_user_id_hash, t.plan, t.monthly_look_limit, t.monthly_capsule_limit,
+                  t.locale, t.locale_explicit, t.invited_by_tenant_id, t.invite_code_used, t.invite_quota,
+                  t.legal_version_accepted, t.legal_accepted_at,
+                  t.daily_request_limit, t.monthly_request_limit, t.daily_token_limit, t.monthly_token_limit,
+                  t.daily_spend_limit_usd, t.monthly_spend_limit_usd,
+                  t.created_at, t.deleted_at
+           FROM rate_limits rl
+           JOIN tenants t ON t.tenant_id = rl.tenant_id
+           WHERE rl.bucket_key = ? AND t.deleted_at IS NULL
+           LIMIT 1`
+        )
+        .bind(`alias_hash:${tgUserIdHash}`)
+        .first<Record<string, unknown>>());
+
+    if (resolvedRow) {
+      const tenant = this.mapTenantRow(resolvedRow);
       if (!tenant.localeExplicit && detectedLanguageCode) {
         const detected = normalizeLocale(detectedLanguageCode, tenant.locale);
         if (detected !== tenant.locale) {
@@ -1233,6 +1267,277 @@ export class TenantScopedRepo {
     await this.db.prepare('DELETE FROM tenants WHERE tenant_id = ?').bind(tenantId).run();
 
     return { deletedR2Keys: keys };
+  }
+
+  /**
+   * Issues a short-lived one-time link code (LNK-XXXX-XXXX, 15m TTL) stored as a SHA-256 hash
+   * in existing `rate_limits` (zero DB migration) so a Telegram Bot user can link their
+   * native iOS Sign in with Apple account to the same tenant & wardrobe.
+   */
+  async createAccountLinkCode(
+    tenantId: string,
+    nowIso = new Date().toISOString(),
+    ttlMinutes = 15
+  ): Promise<{ code: string; expiresAt: string }> {
+    const code = generateAccountLinkCode();
+    const codeHash = await sha256Hex(`link:${code}`);
+    const expiresAt = new Date(Date.parse(nowIso) + Math.max(1, ttlMinutes) * 60_000).toISOString();
+
+    await this.db
+      .prepare("DELETE FROM rate_limits WHERE tenant_id = ? AND bucket_key LIKE 'link_code:%'")
+      .bind(tenantId)
+      .run();
+
+    await this.db
+      .prepare(
+        `INSERT INTO rate_limits (tenant_id, bucket_key, count, expires_at)
+         VALUES (?, ?, 1, ?)
+         ON CONFLICT(tenant_id, bucket_key) DO UPDATE SET
+           count = 1,
+           expires_at = excluded.expires_at`
+      )
+      .bind(tenantId, `link_code:${codeHash}`, expiresAt)
+      .run();
+
+    return { code, expiresAt };
+  }
+
+  /**
+   * Consumes a one-time link code, merges any existing looks/wardrobe/consent from `currentTenantId`
+   * into the source tenant without losing data or copying R2 objects, and binds `aliasTenantHash`
+   * permanently to the source tenant via `rate_limits` (`alias_hash:<hash>`, zero DB migration).
+   */
+  async redeemAccountLinkCode(params: {
+    code: string;
+    currentTenantId: string;
+    aliasTenantHash: string;
+    nowIso?: string;
+  }): Promise<
+    | { ok: true; tenant: Tenant; alreadyLinked: boolean; mergedLooks: number; mergedItems: number }
+    | { ok: false; reason: 'invalid' | 'expired' | 'banned' | 'already_linked_elsewhere' }
+  > {
+    const nowIso = params.nowIso ?? new Date().toISOString();
+    const aliasBan = await this.isUserBanned(params.aliasTenantHash);
+    if (aliasBan.banned) {
+      return { ok: false, reason: 'banned' };
+    }
+
+    const normalized = normalizeAccountLinkCode(params.code);
+    if (!normalized) return { ok: false, reason: 'invalid' };
+
+    const codeHash = await sha256Hex(`link:${normalized}`);
+    const bucketKey = `link_code:${codeHash}`;
+    const row = await this.db
+      .prepare('SELECT tenant_id, expires_at FROM rate_limits WHERE bucket_key = ? LIMIT 1')
+      .bind(bucketKey)
+      .first<Record<string, unknown>>();
+    if (!row) return { ok: false, reason: 'invalid' };
+
+    const sourceTenantId = String(row.tenant_id);
+    // Strict atomic one-time consumption (prevents concurrent replay TOCTOU)
+    const del = await this.db
+      .prepare('DELETE FROM rate_limits WHERE tenant_id = ? AND bucket_key = ?')
+      .bind(sourceTenantId, bucketKey)
+      .run();
+    if (del.meta?.changes !== undefined && del.meta.changes === 0) {
+      return { ok: false, reason: 'invalid' };
+    }
+
+    const expiresMs = Date.parse(String(row.expires_at ?? ''));
+    if (!Number.isFinite(expiresMs) || expiresMs <= Date.parse(nowIso)) {
+      return { ok: false, reason: 'expired' };
+    }
+
+    const sourceRow = await this.db
+      .prepare(
+        `SELECT tenant_id, tg_user_id_hash, plan, monthly_look_limit, monthly_capsule_limit,
+                locale, locale_explicit, invited_by_tenant_id, invite_code_used, invite_quota,
+                legal_version_accepted, legal_accepted_at,
+                daily_request_limit, monthly_request_limit, daily_token_limit, monthly_token_limit,
+                daily_spend_limit_usd, monthly_spend_limit_usd,
+                created_at, deleted_at
+         FROM tenants WHERE tenant_id = ? AND deleted_at IS NULL`
+      )
+      .bind(sourceTenantId)
+      .first<Record<string, unknown>>();
+    if (!sourceRow) return { ok: false, reason: 'invalid' };
+
+    const sourceTenant = this.mapTenantRow(sourceRow);
+    const sourceBan = await this.isUserBanned(sourceTenant.tgUserIdHash);
+    if (sourceBan.banned) {
+      return { ok: false, reason: 'banned' };
+    }
+
+    if (sourceTenant.tenantId === params.currentTenantId) {
+      return { ok: true, tenant: sourceTenant, alreadyLinked: true, mergedLooks: 0, mergedItems: 0 };
+    }
+
+    const oldTenantId = params.currentTenantId;
+    const oldRow = await this.db
+      .prepare(
+        `SELECT tg_user_id_hash, legal_version_accepted, legal_accepted_at, invite_code_used, invited_by_tenant_id
+         FROM tenants WHERE tenant_id = ? AND deleted_at IS NULL`
+      )
+      .bind(oldTenantId)
+      .first<Record<string, unknown>>();
+
+    // Prevent a secondary aliased device from hijacking or orphaning its primary tenant into a third account
+    if (oldRow && String(oldRow.tg_user_id_hash) !== params.aliasTenantHash) {
+      return { ok: false, reason: 'already_linked_elsewhere' };
+    }
+
+    const [oldLooksCountRow, oldItemsRows, sourceCodesRows, priorAliases] = await Promise.all([
+      this.db
+        .prepare('SELECT COUNT(*) as cnt FROM looks WHERE tenant_id = ?')
+        .bind(oldTenantId)
+        .first<Record<string, unknown>>(),
+      this.db
+        .prepare('SELECT item_id, code FROM wardrobe_items WHERE tenant_id = ?')
+        .bind(oldTenantId)
+        .all<Record<string, unknown>>(),
+      this.db
+        .prepare('SELECT code FROM wardrobe_items WHERE tenant_id = ?')
+        .bind(sourceTenantId)
+        .all<Record<string, unknown>>(),
+      this.db
+        .prepare("SELECT bucket_key FROM rate_limits WHERE tenant_id = ? AND bucket_key LIKE 'alias_hash:%'")
+        .bind(oldTenantId)
+        .all<Record<string, unknown>>(),
+    ]);
+
+    const mergedLooks = Number(oldLooksCountRow?.cnt ?? 0);
+    const mergedItems = oldItemsRows.results.length;
+
+    const stmts: SqlStatement[] = [];
+
+    // Preserve legal consent & invite redemption if the secondary tenant already completed them
+    if (oldRow?.legal_version_accepted && !sourceTenant.legalVersionAccepted) {
+      stmts.push(
+        this.db
+          .prepare('UPDATE tenants SET legal_version_accepted = ?, legal_accepted_at = ? WHERE tenant_id = ?')
+          .bind(
+            String(oldRow.legal_version_accepted),
+            oldRow.legal_accepted_at ? String(oldRow.legal_accepted_at) : nowIso,
+            sourceTenantId
+          )
+      );
+    }
+    if (oldRow?.invite_code_used && !sourceTenant.inviteCodeUsed) {
+      const parentId =
+        oldRow.invited_by_tenant_id && String(oldRow.invited_by_tenant_id) !== sourceTenantId
+          ? String(oldRow.invited_by_tenant_id)
+          : null;
+      stmts.push(
+        this.db
+          .prepare('UPDATE tenants SET invite_code_used = ?, invited_by_tenant_id = ? WHERE tenant_id = ?')
+          .bind(String(oldRow.invite_code_used), parentId, sourceTenantId)
+      );
+    }
+
+    // Re-point any tenants referred by oldTenantId before removing oldTenantId
+    stmts.push(
+      this.db
+        .prepare('UPDATE tenants SET invited_by_tenant_id = ? WHERE invited_by_tenant_id = ? AND tenant_id != ?')
+        .bind(sourceTenantId, oldTenantId, sourceTenantId)
+    );
+
+    // Move looks, photos, feedback, and issued invites without touching R2 blobs
+    stmts.push(
+      this.db.prepare('UPDATE looks SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId),
+      this.db.prepare('UPDATE look_photos SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId),
+      this.db.prepare('UPDATE user_feedback SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId),
+      this.db.prepare('UPDATE invites SET issuer_tenant_id = ? WHERE issuer_tenant_id = ?').bind(sourceTenantId, oldTenantId)
+    );
+
+    // Move wardrobe items resolving any UNIQUE(tenant_id, code) collisions deterministically
+    const existingCodes = new Set(sourceCodesRows.results.map((r) => String(r.code)));
+    for (const item of oldItemsRows.results) {
+      const itemId = String(item.item_id);
+      const baseCode = String(item.code);
+      let finalCode = baseCode;
+      let suffix = 1;
+      while (existingCodes.has(finalCode)) {
+        finalCode = `${baseCode}-L${suffix}`;
+        suffix++;
+      }
+      existingCodes.add(finalCode);
+      stmts.push(
+        this.db
+          .prepare('UPDATE wardrobe_items SET tenant_id = ?, code = ? WHERE item_id = ?')
+          .bind(sourceTenantId, finalCode, itemId)
+      );
+    }
+    stmts.push(
+      this.db.prepare('UPDATE look_items SET tenant_id = ? WHERE tenant_id = ?').bind(sourceTenantId, oldTenantId)
+    );
+
+    // Race-safe style_overlays transfer (preserves sourceTenant's overlay if one already exists)
+    stmts.push(
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO style_overlays (tenant_id, version, raw_user_instruction, compiled_rules_json, tone_level, updated_at)
+           SELECT ?, version, raw_user_instruction, compiled_rules_json, tone_level, updated_at
+           FROM style_overlays WHERE tenant_id = ?`
+        )
+        .bind(sourceTenantId, oldTenantId),
+      this.db.prepare('DELETE FROM style_overlays WHERE tenant_id = ?').bind(oldTenantId)
+    );
+
+    // Re-point any prior alias_hash pointers cleanly without leaving duplicate bucket_key rows
+    for (const alias of priorAliases.results) {
+      const key = String(alias.bucket_key);
+      stmts.push(
+        this.db.prepare('DELETE FROM rate_limits WHERE bucket_key = ?').bind(key),
+        this.db
+          .prepare(
+            `INSERT INTO rate_limits (tenant_id, bucket_key, count, expires_at)
+             VALUES (?, ?, 1, '9999-12-31T23:59:59.000Z')`
+          )
+          .bind(sourceTenantId, key)
+      );
+    }
+
+    const aliasBucketKey = `alias_hash:${params.aliasTenantHash}`;
+    stmts.push(
+      this.db.prepare('DELETE FROM rate_limits WHERE tenant_id = ?').bind(oldTenantId),
+      this.db.prepare('DELETE FROM tenants WHERE tenant_id = ?').bind(oldTenantId),
+      this.db.prepare('DELETE FROM rate_limits WHERE bucket_key = ?').bind(aliasBucketKey),
+      this.db
+        .prepare(
+          `INSERT INTO rate_limits (tenant_id, bucket_key, count, expires_at)
+           VALUES (?, ?, 1, '9999-12-31T23:59:59.000Z')`
+        )
+        .bind(sourceTenantId, aliasBucketKey)
+    );
+
+    if (this.db.batch) {
+      await this.db.batch(stmts);
+    } else {
+      for (const s of stmts) {
+        await s.run();
+      }
+    }
+
+    const refreshed = await this.db
+      .prepare(
+        `SELECT tenant_id, tg_user_id_hash, plan, monthly_look_limit, monthly_capsule_limit,
+                locale, locale_explicit, invited_by_tenant_id, invite_code_used, invite_quota,
+                legal_version_accepted, legal_accepted_at,
+                daily_request_limit, monthly_request_limit, daily_token_limit, monthly_token_limit,
+                daily_spend_limit_usd, monthly_spend_limit_usd,
+                created_at, deleted_at
+         FROM tenants WHERE tenant_id = ? AND deleted_at IS NULL`
+      )
+      .bind(sourceTenantId)
+      .first<Record<string, unknown>>();
+
+    return {
+      ok: true,
+      tenant: refreshed ? this.mapTenantRow(refreshed) : sourceTenant,
+      alreadyLinked: false,
+      mergedLooks,
+      mergedItems,
+    };
   }
 
   async recordUsage(entry: UsageLedgerEntry): Promise<void> {

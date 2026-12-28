@@ -42,6 +42,12 @@ final class SprezzoAPIClient {
         try await request(path: "/api/me/account", method: "DELETE")
     }
 
+    func linkAccount(code: String) async throws -> LinkAccountResponse {
+        struct Payload: Encodable { let code: String }
+        let body = try JSONEncoder().encode(Payload(code: code))
+        return try await request(path: "/api/me/link-account", method: "POST", body: body)
+    }
+
     func signInWithApple(identityToken: String, locale: String? = nil) async throws -> AuthSessionResponse {
         struct Payload: Encodable {
             let identityToken: String
