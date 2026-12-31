@@ -53,15 +53,23 @@ final class SprezzoAPIClient {
     }
 
     func fetchCapsule(days: Int, occasion: String, rainyOrCold: Bool) async throws -> TravelCapsulePlan {
-        var components = URLComponents(url: baseURL.appendingPathComponent("/api/me/capsule"), resolvingAgainstBaseURL: false)!
+        guard var components = URLComponents(
+            url: baseURL.appendingPathComponent("/api/me/capsule"),
+            resolvingAgainstBaseURL: false
+        ) else {
+            throw SprezzoAPIError.invalidResponse
+        }
         components.queryItems = [
             URLQueryItem(name: "days", value: String(days)),
             URLQueryItem(name: "occasion", value: occasion),
             URLQueryItem(name: "rainy", value: rainyOrCold ? "1" : "0"),
         ]
+        // Encode literal '+' in query values so Hono does not treat it as a space
+        if let rawQuery = components.percentEncodedQuery {
+            components.percentEncodedQuery = rawQuery.replacingOccurrences(of: "+", with: "%2B")
+        }
         var req = URLRequest(url: components.url ?? baseURL.appendingPathComponent("/api/me/capsule"))
         req.httpMethod = "GET"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token = bearerToken, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }

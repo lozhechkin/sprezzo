@@ -166,21 +166,19 @@ final class AppSessionStore: ObservableObject {
         }
     }
 
-    func fetchDigest() async -> WeeklyWardrobeDigest? {
+    func fetchDigest() async -> Result<WeeklyWardrobeDigest, String> {
         do {
-            return try await apiClient.fetchDigest()
+            return .success(try await apiClient.fetchDigest())
         } catch {
-            errorMessage = readableError(error, fallback: "Не удалось загрузить итоги недели.")
-            return nil
+            return .failure(readableError(error, fallback: "Не удалось загрузить итоги недели. Попробуй позже."))
         }
     }
 
-    func fetchCapsule(days: Int, occasion: String, rainyOrCold: Bool) async -> TravelCapsulePlan? {
+    func fetchCapsule(days: Int, occasion: String, rainyOrCold: Bool) async -> Result<TravelCapsulePlan, String> {
         do {
-            return try await apiClient.fetchCapsule(days: days, occasion: occasion, rainyOrCold: rainyOrCold)
+            return .success(try await apiClient.fetchCapsule(days: days, occasion: occasion, rainyOrCold: rainyOrCold))
         } catch {
-            errorMessage = readableError(error, fallback: "Не удалось собрать капсулу в поездку.")
-            return nil
+            return .failure(readableError(error, fallback: "Не удалось собрать капсулу в поездку. Попробуй ещё раз."))
         }
     }
 

@@ -16,16 +16,26 @@ struct WeeklyDigestSheet: View {
                         ProgressView("Считаю итоги недели…")
                             .frame(maxWidth: .infinity, minHeight: 160)
                     } else if let localError {
-                        Text(localError)
-                            .font(.footnote)
-                            .foregroundStyle(SprezzoTheme.ink)
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(SprezzoTheme.surface)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
-                                    .stroke(SprezzoTheme.brass, lineWidth: 1)
-                            )
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(localError)
+                                .font(.footnote)
+                                .foregroundStyle(SprezzoTheme.ink)
+                            Button("Повторить") {
+                                Task { await load() }
+                            }
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity, minHeight: SprezzoTheme.minTouchTarget)
+                            .buttonStyle(.bordered)
+                            .tint(SprezzoTheme.ink)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(SprezzoTheme.surface)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
+                                .stroke(SprezzoTheme.brass, lineWidth: 1)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
                     } else if let digest {
                         metricsRow(digest)
 
@@ -96,10 +106,11 @@ struct WeeklyDigestSheet: View {
     private func load() async {
         isLoading = true
         localError = nil
-        if let loaded = await store.fetchDigest() {
+        switch await store.fetchDigest() {
+        case .success(let loaded):
             digest = loaded
-        } else {
-            localError = "Не удалось загрузить итоги недели. Попробуй позже."
+        case .failure(let message):
+            localError = message
         }
         isLoading = false
     }
@@ -213,6 +224,7 @@ struct TravelCapsuleSheet: View {
                                 RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
                                     .stroke(SprezzoTheme.rule, lineWidth: 1)
                             )
+                            .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
 
                         Toggle(isOn: $rainyOrCold) {
                             Text("Прохладно или дождь")
@@ -227,6 +239,7 @@ struct TravelCapsuleSheet: View {
                             RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
                                 .stroke(SprezzoTheme.rule, lineWidth: 1)
                         )
+                        .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
 
                         Button {
                             Task { await buildCapsule() }
@@ -252,6 +265,7 @@ struct TravelCapsuleSheet: View {
                                 RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
                                     .stroke(SprezzoTheme.brass, lineWidth: 1)
                             )
+                            .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
                     }
 
                     if let plan {
@@ -276,6 +290,7 @@ struct TravelCapsuleSheet: View {
                                         RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
                                             .stroke(SprezzoTheme.rule, lineWidth: 1)
                                     )
+                                    .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
                             } else {
                                 VStack(alignment: .leading, spacing: 8) {
                                     ForEach(plan.selectedItems) { item in
@@ -291,6 +306,7 @@ struct TravelCapsuleSheet: View {
                                     RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
                                         .stroke(SprezzoTheme.rule, lineWidth: 1)
                                 )
+                                .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
                             }
                         }
 
@@ -318,6 +334,7 @@ struct TravelCapsuleSheet: View {
                                     RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
                                         .stroke(SprezzoTheme.rule, lineWidth: 1)
                                 )
+                                .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
                             }
                         }
 
@@ -340,6 +357,7 @@ struct TravelCapsuleSheet: View {
                                     RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius)
                                         .stroke(SprezzoTheme.rule, lineWidth: 1)
                                 )
+                                .clipShape(RoundedRectangle(cornerRadius: SprezzoTheme.cornerRadius))
                             }
                         }
                     }
@@ -367,14 +385,15 @@ struct TravelCapsuleSheet: View {
         isLoading = true
         localError = nil
         let cleanOccasion = occasion.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let loaded = await store.fetchCapsule(
+        switch await store.fetchCapsule(
             days: days,
             occasion: cleanOccasion.isEmpty ? "поездка" : cleanOccasion,
             rainyOrCold: rainyOrCold
         ) {
+        case .success(let loaded):
             plan = loaded
-        } else {
-            localError = "Не удалось собрать капсулу. Попробуй ещё раз."
+        case .failure(let message):
+            localError = message
         }
         isLoading = false
     }

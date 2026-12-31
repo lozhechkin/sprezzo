@@ -39,7 +39,7 @@ struct ClosetView: View {
                                 Text("Итоги недели")
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(SprezzoTheme.ink)
-                                Text("Топ-образы, основа и забытые вещи ($0)")
+                                Text("Топ-образы, основа и забытые вещи")
                                     .font(.caption)
                                     .foregroundStyle(SprezzoTheme.inkMuted)
                             }
@@ -59,7 +59,7 @@ struct ClosetView: View {
                                 Text("Капсула в поездку")
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(SprezzoTheme.ink)
-                                Text("План вещей по дням из твоего шкафа ($0)")
+                                Text("План вещей по дням из твоего шкафа")
                                     .font(.caption)
                                     .foregroundStyle(SprezzoTheme.inkMuted)
                             }
