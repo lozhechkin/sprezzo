@@ -109,8 +109,8 @@ struct WeeklyDigestSheet: View {
         switch await store.fetchDigest() {
         case .success(let loaded):
             digest = loaded
-        case .failure(let message):
-            localError = message
+        case .failure(let err):
+            localError = err.message
         }
         isLoading = false
     }
@@ -392,8 +392,8 @@ struct TravelCapsuleSheet: View {
         ) {
         case .success(let loaded):
             plan = loaded
-        case .failure(let message):
-            localError = message
+        case .failure(let err):
+            localError = err.message
         }
         isLoading = false
     }
