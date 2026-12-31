@@ -134,6 +134,99 @@ final class UITestStubURLProtocol: URLProtocol {
         case ("POST", "/api/me/link-account"):
             status = 200
             json = #"{"ok":true,"alreadyLinked":false,"mergedLooks":1,"mergedItems":2,"locale":"ru","legalAccepted":true}"#
+        case ("GET", "/api/me/digest"):
+            status = 200
+            json = """
+            {
+              "generatedAt": "2026-12-31T16:30:00Z",
+              "totalActiveItems": 2,
+              "confirmedItems": 1,
+              "looksLast7Days": 3,
+              "avgScoreLast7Days": 8.3,
+              "topCombos": [
+                {
+                  "title": "Топ-1 образ (офис)",
+                  "score": 8,
+                  "source": "history",
+                  "detail": "Чистая вертикаль тёмно-синего пиджака и серых брюк."
+                }
+              ],
+              "workhorses": [
+                {
+                  "itemId": "itm_ui_2",
+                  "code": "PANT-001",
+                  "category": "bottom",
+                  "title": "Прямые серые фланелевые брюки",
+                  "color": "серый",
+                  "fabric": "фланель",
+                  "confirmedByUser": true,
+                  "wearCount": 6
+                }
+              ],
+              "underwornGems": [
+                {
+                  "itemId": "itm_ui_1",
+                  "code": "JCKT-001",
+                  "category": "jacket",
+                  "title": "Тёмно-синий структурный пиджак",
+                  "color": "тёмно-синий",
+                  "fabric": "шерсть",
+                  "confirmedByUser": false,
+                  "wearCount": 1
+                }
+              ],
+              "summaryText": "Итоги недели"
+            }
+            """
+        case ("GET", "/api/me/capsule"):
+            status = 200
+            json = """
+            {
+              "days": 3,
+              "occasion": "командировка",
+              "selectedItems": [
+                {
+                  "itemId": "itm_ui_1",
+                  "code": "JCKT-001",
+                  "category": "jacket",
+                  "title": "Тёмно-синий структурный пиджак",
+                  "color": "тёмно-синий",
+                  "fabric": "шерсть",
+                  "confirmedByUser": true,
+                  "wearCount": 4
+                },
+                {
+                  "itemId": "itm_ui_2",
+                  "code": "PANT-001",
+                  "category": "bottom",
+                  "title": "Прямые серые фланелевые брюки",
+                  "color": "серый",
+                  "fabric": "фланель",
+                  "confirmedByUser": true,
+                  "wearCount": 6
+                }
+              ],
+              "dayPlans": [
+                {
+                  "day": 1,
+                  "items": [
+                    {
+                      "itemId": "itm_ui_1",
+                      "code": "JCKT-001",
+                      "category": "jacket",
+                      "title": "Тёмно-синий структурный пиджак",
+                      "color": "тёмно-синий",
+                      "fabric": "шерсть",
+                      "confirmedByUser": true,
+                      "wearCount": 4
+                    }
+                  ],
+                  "note": "Собрано из реальных вещей шкафа (командировка)"
+                }
+              ],
+              "gaps": ["В гардеробе пока не зафиксирована обувь (пришли кадр в полный рост)."]
+            }
+            """
         default:
             status = 200
             json = #"{"ok":true}"#

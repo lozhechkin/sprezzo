@@ -129,3 +129,40 @@ struct LinkAccountResponse: Codable, Equatable {
     let locale: String
     let legalAccepted: Bool
 }
+
+struct WeeklyDigestCombo: Codable, Equatable, Identifiable {
+    let title: String
+    let score: Int?
+    let source: String
+    let detail: String
+
+    var id: String { "\(source)-\(title)" }
+}
+
+struct WeeklyWardrobeDigest: Codable, Equatable {
+    let generatedAt: String
+    let totalActiveItems: Int
+    let confirmedItems: Int
+    let looksLast7Days: Int
+    let avgScoreLast7Days: Double?
+    let topCombos: [WeeklyDigestCombo]
+    let workhorses: [WardrobeEntry]
+    let underwornGems: [WardrobeEntry]
+    let summaryText: String
+}
+
+struct CapsuleDayPlan: Codable, Equatable, Identifiable {
+    let day: Int
+    let items: [WardrobeEntry]
+    let note: String
+
+    var id: Int { day }
+}
+
+struct TravelCapsulePlan: Codable, Equatable {
+    let days: Int
+    let occasion: String
+    let selectedItems: [WardrobeEntry]
+    let dayPlans: [CapsuleDayPlan]
+    let gaps: [String]
+}

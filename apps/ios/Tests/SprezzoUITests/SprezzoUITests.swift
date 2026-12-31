@@ -99,5 +99,23 @@ final class SprezzoUITests: XCTestCase {
         app.buttons["link_code_submit"].tap()
         XCTAssertTrue(app.staticTexts["Готово! Шкаф и образы из @SprezzoBot объединены."].waitForExistence(timeout: 5))
         captureScreenshot(named: "07-link-telegram", app: app)
+
+        // 7. Weekly Digest sheet
+        app.buttons["Закрыть"].tap()
+        let openDigestBtn = app.buttons["open_digest_sheet"]
+        XCTAssertTrue(openDigestBtn.waitForExistence(timeout: 5))
+        openDigestBtn.tap()
+        XCTAssertTrue(app.navigationBars["Итоги недели"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Топ-1 образ (офис)"].waitForExistence(timeout: 5))
+        captureScreenshot(named: "08-weekly-digest", app: app)
+
+        // 8. Travel Capsule sheet
+        app.buttons["Закрыть"].tap()
+        let openCapsuleBtn = app.buttons["open_capsule_sheet"]
+        XCTAssertTrue(openCapsuleBtn.waitForExistence(timeout: 5))
+        openCapsuleBtn.tap()
+        XCTAssertTrue(app.navigationBars["Капсула в поездку"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["В чемодан (2)"].waitForExistence(timeout: 5))
+        captureScreenshot(named: "09-travel-capsule", app: app)
     }
 }

@@ -6,6 +6,8 @@ struct ClosetView: View {
 
     @State private var showDeleteConfirm = false
     @State private var showLinkTelegramSheet = false
+    @State private var showDigestSheet = false
+    @State private var showCapsuleSheet = false
 
     var body: some View {
         NavigationStack {
@@ -28,6 +30,46 @@ struct ClosetView: View {
                         .frame(minHeight: SprezzoTheme.minTouchTarget)
                     }
                     .accessibilityIdentifier("open_archive_from_closet")
+
+                    Button {
+                        showDigestSheet = true
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Итоги недели")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(SprezzoTheme.ink)
+                                Text("Топ-образы, основа и забытые вещи")
+                                    .font(.caption)
+                                    .foregroundStyle(SprezzoTheme.inkMuted)
+                            }
+                            Spacer()
+                            Image(systemName: "chart.bar")
+                                .foregroundStyle(SprezzoTheme.brass)
+                        }
+                        .frame(minHeight: SprezzoTheme.minTouchTarget)
+                    }
+                    .accessibilityIdentifier("open_digest_sheet")
+
+                    Button {
+                        showCapsuleSheet = true
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Капсула в поездку")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(SprezzoTheme.ink)
+                                Text("План вещей по дням из твоего шкафа")
+                                    .font(.caption)
+                                    .foregroundStyle(SprezzoTheme.inkMuted)
+                            }
+                            Spacer()
+                            Image(systemName: "suitcase")
+                                .foregroundStyle(SprezzoTheme.brass)
+                        }
+                        .frame(minHeight: SprezzoTheme.minTouchTarget)
+                    }
+                    .accessibilityIdentifier("open_capsule_sheet")
                 }
 
                 Section("Вещи из твоих образов (\(store.wardrobe.count))") {
@@ -106,6 +148,12 @@ struct ClosetView: View {
             .navigationTitle("Шкаф")
             .sheet(isPresented: $showLinkTelegramSheet) {
                 LinkTelegramAccountSheet(store: store)
+            }
+            .sheet(isPresented: $showDigestSheet) {
+                WeeklyDigestSheet(store: store)
+            }
+            .sheet(isPresented: $showCapsuleSheet) {
+                TravelCapsuleSheet(store: store)
             }
             .alert("Удалить все данные?", isPresented: $showDeleteConfirm) {
                 Button("Отмена", role: .cancel) {}

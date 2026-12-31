@@ -1,6 +1,10 @@
 import Foundation
 import SwiftUI
 
+struct UserFacingError: Error, Equatable {
+    let message: String
+}
+
 enum AuthGateState: Equatable {
     case restoring
     case signedOut
@@ -163,6 +167,22 @@ final class AppSessionStore: ObservableObject {
             await refreshWardrobeOnly()
         } catch {
             errorMessage = readableError(error, fallback: "Не удалось подтвердить вещь.")
+        }
+    }
+
+    func fetchDigest() async -> Result<WeeklyWardrobeDigest, UserFacingError> {
+        do {
+            return .success(try await apiClient.fetchDigest())
+        } catch {
+            return .failure(UserFacingError(message: readableError(error, fallback: "Не удалось загрузить итоги недели. Попробуй позже.")))
+        }
+    }
+
+    func fetchCapsule(days: Int, occasion: String, rainyOrCold: Bool) async -> Result<TravelCapsulePlan, UserFacingError> {
+        do {
+            return .success(try await apiClient.fetchCapsule(days: days, occasion: occasion, rainyOrCold: rainyOrCold))
+        } catch {
+            return .failure(UserFacingError(message: readableError(error, fallback: "Не удалось собрать капсулу в поездку. Попробуй ещё раз.")))
         }
     }
 

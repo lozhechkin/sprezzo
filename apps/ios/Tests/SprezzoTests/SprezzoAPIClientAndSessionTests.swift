@@ -284,4 +284,42 @@ final class SprezzoAPIClientAndSessionTests: XCTestCase {
         XCTAssertEqual(res?.mergedLooks, 1)
         XCTAssertEqual(store.gateState, .ready)
     }
+
+    func testFetchesDigestAndTravelCapsuleFromWorkerAPI() async {
+        StubURLProtocol.handler = { req, _ in
+            switch (req.httpMethod ?? "GET", req.url?.path ?? "") {
+            case ("GET", "/api/me/digest"):
+                return (200, Data(#"{"generatedAt":"2026-12-31T16:30:00Z","totalActiveItems":2,"confirmedItems":1,"looksLast7Days":3,"avgScoreLast7Days":8.3,"topCombos":[],"workhorses":[],"underwornGems":[],"summaryText":"ok"}"#.utf8))
+            case ("GET", "/api/me/capsule"):
+                let q = req.url?.query ?? ""
+                XCTAssertTrue(q.contains("days=5"))
+                XCTAssertTrue(q.contains("rainy=1"))
+                XCTAssertTrue(q.contains("occasion="))
+                XCTAssertTrue(q.contains("%2B"))
+                return (200, Data(#"{"days":5,"occasion":"поездка + дождь","selectedItems":[],"dayPlans":[],"gaps":["no shoes"]}"#.utf8))
+            default:
+                return (404, Data(#"{"error":"not_found"}"#.utf8))
+            }
+        }
+        let client = SprezzoAPIClient(
+            baseURL: URL(string: "https://sprezzo-api.example.test")!,
+            session: makeStubbedSession()
+        )
+        client.bearerToken = "spz1.a.b"
+        let store = AppSessionStore(apiClient: client)
+
+        if case .success(let digest) = await store.fetchDigest() {
+            XCTAssertEqual(digest.totalActiveItems, 2)
+            XCTAssertEqual(digest.avgScoreLast7Days, 8.3)
+        } else {
+            XCTFail("Expected digest success")
+        }
+
+        if case .success(let capsule) = await store.fetchCapsule(days: 5, occasion: "поездка + дождь", rainyOrCold: true) {
+            XCTAssertEqual(capsule.days, 5)
+            XCTAssertEqual(capsule.gaps, ["no shoes"])
+        } else {
+            XCTFail("Expected capsule success")
+        }
+    }
 }
