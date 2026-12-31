@@ -166,6 +166,24 @@ final class AppSessionStore: ObservableObject {
         }
     }
 
+    func fetchDigest() async -> WeeklyWardrobeDigest? {
+        do {
+            return try await apiClient.fetchDigest()
+        } catch {
+            errorMessage = readableError(error, fallback: "Не удалось загрузить итоги недели.")
+            return nil
+        }
+    }
+
+    func fetchCapsule(days: Int, occasion: String, rainyOrCold: Bool) async -> TravelCapsulePlan? {
+        do {
+            return try await apiClient.fetchCapsule(days: days, occasion: occasion, rainyOrCold: rainyOrCold)
+        } catch {
+            errorMessage = readableError(error, fallback: "Не удалось собрать капсулу в поездку.")
+            return nil
+        }
+    }
+
     func linkTelegramAccount(code: String) async -> LinkAccountResponse? {
         let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }

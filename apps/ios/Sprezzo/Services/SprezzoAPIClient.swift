@@ -48,6 +48,34 @@ final class SprezzoAPIClient {
         return try await request(path: "/api/me/link-account", method: "POST", body: body)
     }
 
+    func fetchDigest() async throws -> WeeklyWardrobeDigest {
+        try await request(path: "/api/me/digest", method: "GET")
+    }
+
+    func fetchCapsule(days: Int, occasion: String, rainyOrCold: Bool) async throws -> TravelCapsulePlan {
+        var components = URLComponents(url: baseURL.appendingPathComponent("/api/me/capsule"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "days", value: String(days)),
+            URLQueryItem(name: "occasion", value: occasion),
+            URLQueryItem(name: "rainy", value: rainyOrCold ? "1" : "0"),
+        ]
+        var req = URLRequest(url: components.url ?? baseURL.appendingPathComponent("/api/me/capsule"))
+        req.httpMethod = "GET"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token = bearerToken, !token.isEmpty {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        let (data, response) = try await session.data(for: req)
+        guard let http = response as? HTTPURLResponse else {
+            throw SprezzoAPIError.invalidResponse
+        }
+        guard (200...299).contains(http.statusCode) else {
+            let errCode = (try? JSONDecoder().decode(APIErrorBody.self, from: data).error) ?? "http_\(http.statusCode)"
+            throw SprezzoAPIError.serverError(statusCode: http.statusCode, code: errCode)
+        }
+        return try JSONDecoder().decode(TravelCapsulePlan.self, from: data)
+    }
+
     func signInWithApple(identityToken: String, locale: String? = nil) async throws -> AuthSessionResponse {
         struct Payload: Encodable {
             let identityToken: String
