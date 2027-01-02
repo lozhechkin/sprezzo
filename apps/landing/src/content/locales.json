@@ -5,7 +5,7 @@
     "path": "/",
     "canonical": "https://sprezzo.app/",
     "title": "Sprezzo — Honest outfit feedback in Telegram",
-    "description": "Send one morning mirror photo in Telegram for honest outfit feedback. No wardrobe setup — Sprezzo learns your closet passively. Free early access.",
+    "description": "Send one morning mirror photo in Telegram for honest outfit feedback. Builds your closet from your outfits with one tap per reply. Free invite-only preview.",
     "seo": {
       "ogImageAlt": "Sprezzo — Before (5/10) and After (8/10) mirror outfit feedback in Telegram",
       "videoAriaLabel": "60-second walkthrough of Sprezzo outfit feedback and passive closet in Telegram",
@@ -27,9 +27,9 @@
       "waitlist": "Early access"
     },
     "hero": {
-      "eyebrow": "Early access · Free in Telegram",
+      "eyebrow": "Invite-only early access · Free in Telegram",
       "h1": "You probably already own a better outfit.",
-      "lead": "Send a mirror selfie in Telegram. Get one concrete thing to change today — while Sprezzo gradually learns your real wardrobe.",
+      "lead": "Send a mirror selfie in Telegram. Get one concrete thing to change today — while Sprezzo builds your real closet from your outfits with one tap per reply.",
       "ctaPrimary": "Get early access",
       "ctaSecondary": "Try another look",
       "proofs": [
@@ -58,7 +58,7 @@
           "afterAlt": "Same morning mirror photo after Sprezzo advice: the busy checkered shirt is replaced with a crisp solid pale-blue Oxford shirt so the plaid blazer stands out cleanly",
           "beforeScore": "5 / 10",
           "afterScore": "8 / 10",
-          "advice": "Two similar-scale checks right next to each other fight for attention and drown out the blazer's pattern. Swap the gingham shirt for a plain solid light-blue or white shirt — the jacket immediately comes into focus.",
+          "advice": "Two similar-scale checks right next to each other fight for attention and drown out the blazer's pattern. On Day 1 (before I know your closet), try swapping the gingham shirt for a plain solid light-blue or white shirt — or any solid neutral top you own — so the jacket comes into focus.",
           "afterSummary": "One solid shirt — zero pattern clash, the plaid blazer finally works.",
           "items": [
             { "label": "Charcoal plaid wool blazer", "confirmed": true },
@@ -164,16 +164,16 @@
       "chapters": [
         { "id": "S1", "time": "00:00", "seconds": 0, "label": "Morning photo", "uiHint": "One mirror photo in Telegram — no setup" },
         { "id": "S2", "time": "00:10", "seconds": 10, "label": "Direct feedback", "uiHint": "Score + one concrete change in seconds" },
-        { "id": "S3", "time": "00:22", "seconds": 22, "label": "Passive closet", "uiHint": "Tick worn pieces in one tap under the reply" },
+        { "id": "S3", "time": "00:22", "seconds": 22, "label": "One-tap closet", "uiHint": "Confirm worn pieces in one tap under the reply" },
         { "id": "S4", "time": "00:34", "seconds": 34, "label": "Travel capsule", "uiHint": "Three-day packing plan from your own clothes" },
-        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Privacy", "uiHint": "No GPS or camera data · instant full deletion" },
-        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Early access", "uiHint": "Free cohorts · open Sprezzo in Telegram" }
+        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Privacy", "uiHint": "EXIF/GPS stripped · /delete_me wipes bot data" },
+        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Early access", "uiHint": "Free invite-only cohorts · @SprezzoBot" }
       ]
     },
     "privacy": {
       "kicker": "Privacy",
       "h2": "Sending mirror photos is personal. Here are the straight answers.",
-      "sub": "No hidden ad profiles, no human reviewers, no shopping incentives.",
+      "sub": "Photos are processed via commercial AI APIs (no model training, no ad profiles, no human stylists).",
       "pillars": [
         {
           "title": "No location or camera data",
@@ -181,11 +181,11 @@
         },
         {
           "title": "No model training, no ads",
-          "body": "Your photos are never used to train AI models, and Sprezzo never pushes affiliate links."
+          "body": "Commercial API terms disallow training AI models on your photos, and Sprezzo never pushes affiliate links."
         },
         {
-          "title": "Export or wipe everything anytime",
-          "body": "Download your full wardrobe or permanently erase every record and photo with one command."
+          "title": "Export or delete your account anytime",
+          "body": "Run /export to download your JSON wardrobe in the Mini App, or /delete_me to wipe all bot records and stored photos."
         }
       ],
       "faq": [
@@ -195,19 +195,19 @@
         },
         {
           "q": "Which AI model analyzes my photos?",
-          "a": "Photos are analyzed via the OpenAI API (gpt-4o-mini / gpt-4.1, with optional Gemini API failover) on commercial API terms where user inputs are not used to train models."
+          "a": "Photos are sent to the commercial OpenAI API (gpt-4o-mini / gpt-4.1, with optional Gemini API failover) strictly for automated outfit analysis under terms where user inputs are not used to train models."
         },
         {
           "q": "Can any human see my photos?",
-          "a": "No. There are no human stylists, no moderators, and no admin gallery for viewing user photos."
+          "a": "No Sprezzo team member, human stylist, or other user can browse your photos — admin dashboards see aggregate counts and costs only, and private R2 image links expire after 15 minutes. Automated processing happens on OpenAI / optional Gemini API servers under their commercial API terms."
         },
         {
-          "q": "How long are original photos stored?",
-          "a": "They stay in your private account so you can review past outfits in the app, until you delete them."
+          "q": "How long are original photos stored, and what does /delete_me erase?",
+          "a": "Photos stay in your private account until you delete them. Sending /delete_me immediately erases your stored photos (R2), looks, wardrobe items, and style rules (D1). Messages inside Telegram itself can be cleared in Telegram, and waitlist emails sit in a separate table."
         },
         {
           "q": "Can I delete a photo while keeping the garment in my closet?",
-          "a": "Today you can delete individual wardrobe items or wipe your entire account and all photos in one command; deleting just the original photo while keeping the garment record is next on our early-access roadmap."
+          "a": "Today you can delete individual wardrobe items or wipe your entire account and all stored photos with /delete_me; deleting just the original photo while keeping the garment record is next on our early-access roadmap."
         }
       ],
       "techSummary": "Technical details & Open source (MIT)",
@@ -232,8 +232,8 @@
       "kicker": "Early access",
       "h2": "Try Sprezzo on your own wardrobe",
       "facts": [
-        "We invite new users every week — codes typically arrive within 3–7 days.",
-        "Early access is completely free (no card, no subscription)."
+        "Invite-only preview: new codes go out every week (typically 3–7 days) — leave your email if you don't have a code yet.",
+        "Free during early access (no card, no subscription; future pricing will be announced in advance)."
       ],
       "alreadyHaveCodeBefore": "Already have an invite code? Open ",
       "alreadyHaveCodeLink": "Sprezzo in Telegram",
@@ -266,7 +266,7 @@
     "path": "/ru/",
     "canonical": "https://sprezzo.app/ru/",
     "title": "Sprezzo — Честный разбор образа в Telegram",
-    "description": "Пришли одно утреннее фото у зеркала в Telegram и получи честный разбор образа. Без разбора шкафа на старте — Sprezzo сам запоминает твои вещи.",
+    "description": "Пришли одно утреннее фото у зеркала в Telegram и получи честный разбор образа. Шкаф собирается из твоих фото с подтверждением в один тап. Бесплатно по приглашениям.",
     "seo": {
       "ogImageAlt": "Sprezzo — пример «До» (5/10) и «После» (8/10) честного разбора образа в Telegram",
       "videoAriaLabel": "Минутное видеодемо Sprezzo: разбор утреннего фото и пассивный гардероб в Telegram",
@@ -288,9 +288,9 @@
       "waitlist": "Ранний доступ"
     },
     "hero": {
-      "eyebrow": "Ранний доступ · Бесплатно в Telegram",
+      "eyebrow": "Ранний доступ по приглашениям · Бесплатно в Telegram",
       "h1": "В твоём шкафу уже есть образ получше.",
-      "lead": "Пришли фото у зеркала в Telegram. Sprezzo скажет, что поправить сегодня — и постепенно запоминает твои вещи.",
+      "lead": "Пришли фото у зеркала в Telegram. Sprezzo скажет, что поправить сегодня — и соберёт твой реальный шкаф из фото с подтверждением в один тап.",
       "ctaPrimary": "Получить приглашение",
       "ctaSecondary": "Посмотреть другой пример",
       "proofs": [
@@ -319,7 +319,7 @@
           "afterAlt": "То же фото после совета Sprezzo: вместо клетчатой рубашки спокойная однотонная светло-голубая рубашка, клетчатый пиджак сразу заработал",
           "beforeScore": "5 / 10",
           "afterScore": "8 / 10",
-          "advice": "Клетчатая рубашка под клетчатый пиджак — два близких по масштабу узора спорят друг с другом, в глазах рябит. Поменяй рубашку на однотонную светло-голубую или белую — пиджак сразу заиграет.",
+          "advice": "Клетчатая рубашка под клетчатый пиджак — два близких по масштабу узора спорят друг с другом, в глазах рябит. В первый день (пока я ещё не видел твой шкаф) общий совет такой: попробуй однотонную светло-голубую или белую рубашку — или любой спокойный однотонный верх, который есть под рукой.",
           "afterSummary": "Однотонная рубашка — ушёл визуальный шум, пиджак стал центром образа.",
           "items": [
             { "label": "Серый клетчатый пиджак", "confirmed": true },
@@ -425,16 +425,16 @@
       "chapters": [
         { "id": "S1", "time": "00:00", "seconds": 0, "label": "Утреннее фото", "uiHint": "Одно фото у зеркала в Telegram — без анкет" },
         { "id": "S2", "time": "00:10", "seconds": 10, "label": "Честный совет", "uiHint": "Оценка и одна конкретная правка за секунды" },
-        { "id": "S3", "time": "00:22", "seconds": 22, "label": "Память шкафа", "uiHint": "Отмечаешь вещи под ответом в одно касание" },
+        { "id": "S3", "time": "00:22", "seconds": 22, "label": "Шкаф в один тап", "uiHint": "Отмечаешь вещи под ответом в одно касание" },
         { "id": "S4", "time": "00:34", "seconds": 34, "label": "Чемодан в поездку", "uiHint": "Комплекты на три дня из твоих же вещей" },
-        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Приватность", "uiHint": "Без GPS и данных камеры · удаление одной командой" },
-        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Ранний доступ", "uiHint": "Бесплатно по приглашениям · бот в Telegram" }
+        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Приватность", "uiHint": "Без EXIF/GPS · удаление командой /delete_me" },
+        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Ранний доступ", "uiHint": "Бесплатно по приглашениям · @SprezzoBot" }
       ]
     },
     "privacy": {
       "kicker": "Приватность",
       "h2": "Отправлять фото из дома — личное дело. Вот честные ответы.",
-      "sub": "Никаких рекламных профилей, живых модераторов и продажи твоих данных.",
+      "sub": "Фото разбираются через коммерческий AI API (без обучения моделей, без рекламных профилей и живых стилистов).",
       "pillars": [
         {
           "title": "Фото без геолокации и данных камеры",
@@ -442,11 +442,11 @@
         },
         {
           "title": "Без обучения моделей и без рекламы",
-          "body": "Твои фото не используются для обучения ИИ, а в ответах нет рекламы и ссылок на магазины."
+          "body": "Коммерческий тариф API запрещает обучение ИИ на твоих фото, а в ответах нет рекламы и ссылок на магазины."
         },
         {
-          "title": "Полный экспорт и удаление в любой момент",
-          "body": "Выгрузка всего гардероба или полное удаление аккаунта и всех фото одной командой."
+          "title": "Экспорт и удаление аккаунта в любой момент",
+          "body": "Команда /export выгрузит гардероб в JSON через Mini App, а /delete_me мгновенно сотрёт все данные и фото из бота."
         }
       ],
       "faq": [
@@ -456,19 +456,19 @@
         },
         {
           "q": "Какая AI-модель анализирует фотографии?",
-          "a": "Фото разбирает коммерческий OpenAI API (gpt-4o-mini / gpt-4.1, с опциональным резервом через Gemini API) на тарифе, где данные пользователей не идут в обучение моделей."
+          "a": "Фото отправляются в коммерческий OpenAI API (gpt-4o-mini / gpt-4.1, с опциональным резервом через Gemini API) исключительно для автоматического разбора образа на тарифе без обучения моделей."
         },
         {
           "q": "Кто из людей может увидеть мои фото?",
-          "a": "Никто. В системе нет живых стилистов, модераторов и админки для просмотра чужих фотографий."
+          "a": "Сотрудники Sprezzo, стилисты и другие пользователи не имеют доступа к твоим фото: в админ-сводке видны только обезличенные счётчики и расходы, а приватные ссылки R2 живут 15 минут. Автоматический разбор идёт на серверах OpenAI / опционального Gemini API по их коммерческим условиям."
         },
         {
-          "q": "Сколько времени хранятся оригиналы?",
-          "a": "Пока ты сам их не удалишь — чтобы ты мог просматривать историю своих образов внутри приложения."
+          "q": "Сколько хранятся оригиналы и что стирает /delete_me?",
+          "a": "Фото хранятся в твоём приватном аккаунте до удаления. Команда /delete_me сразу удаляет фото из хранилища (R2), образы, вещи и правила стиля (D1). Переписку в самом Telegram можно очистить в чате; почта листа ожидания хранится в отдельной таблице."
         },
         {
           "q": "Можно удалить фото, сохранив информацию о вещи в шкафу?",
-          "a": "Сейчас можно удалить отдельную вещь или стереть весь аккаунт со всеми фотографиями одной командой; удаление только исходного фото с сохранением карточки вещи — следующая задача в раннем доступе."
+          "a": "Сейчас можно удалить отдельную вещь или стереть весь аккаунт со всеми фотографиями командой /delete_me; удаление только исходного фото с сохранением карточки вещи — следующая задача в раннем доступе."
         }
       ],
       "techSummary": "Технические детали и открытый код (MIT)",
@@ -493,8 +493,8 @@
       "kicker": "Ранний доступ",
       "h2": "Попробуй Sprezzo на своём гардеробе",
       "facts": [
-        "Каждую неделю приглашаем новых пользователей — код обычно приходит за 3–7 дней.",
-        "Участие в раннем доступе полностью бесплатно (без карты и подписки)."
+        "Закрытое превью по приглашениям: новые коды рассылаем каждую неделю (обычно за 3–7 дней) — оставь почту, если кода ещё нет.",
+        "Бесплатно во время раннего доступа (без карты и подписки; будущие тарифы объявим заранее)."
       ],
       "alreadyHaveCodeBefore": "Уже есть код приглашения? Открой ",
       "alreadyHaveCodeLink": "Sprezzo в Telegram",
@@ -527,7 +527,7 @@
     "path": "/de/",
     "canonical": "https://sprezzo.app/de/",
     "title": "Sprezzo — Ehrliches Outfit-Feedback in Telegram",
-    "description": "Ein morgendliches Spiegelfoto in Telegram genügt für ehrliches Outfit-Feedback. Kein Schrank-Katalog nötig — Sprezzo lernt deine Garderobe nebenbei.",
+    "description": "Ein morgendliches Spiegelfoto in Telegram genügt für ehrliches Outfit-Feedback. Deine Garderobe wächst mit einem Tipp pro Antwort mit. Kostenlos auf Einladung.",
     "seo": {
       "ogImageAlt": "Sprezzo — Vorher (5/10) und Nachher (8/10) Outfit-Feedback im Spiegel per Telegram",
       "videoAriaLabel": "60-Sekunden-Demo von Sprezzo: Outfit-Feedback und Schrank-Gedächtnis in Telegram",
@@ -549,9 +549,9 @@
       "waitlist": "Early Access"
     },
     "hero": {
-      "eyebrow": "Early Access · Kostenlos in Telegram",
+      "eyebrow": "Early Access auf Einladung · Kostenlos in Telegram",
       "h1": "Ein besseres Outfit hängt wahrscheinlich schon in deinem Schrank.",
-      "lead": "Sende morgens ein Spiegelfoto in Telegram. Bekomme heute eine konkrete Verbesserung — während Sprezzo nach und nach deine echte Garderobe kennenlernt.",
+      "lead": "Sende morgens ein Spiegelfoto in Telegram. Bekomme heute eine konkrete Verbesserung — und bestätige getragene Teile mit einem Tipp für deinen echten Schrank.",
       "ctaPrimary": "Einladung erhalten",
       "ctaSecondary": "Weiteres Beispiel ansehen",
       "proofs": [
@@ -580,7 +580,7 @@
           "afterAlt": "Dasselbe Spiegelfoto nach dem Sprezzo-Tipp: ruhiges einfarbiges hellblaues Oxford-Hemd lässt den karierten Blazer sauber wirken",
           "beforeScore": "5 / 10",
           "afterScore": "8 / 10",
-          "advice": "Kariertes Hemd unter kariertem Blazer — zwei ähnlich große Karos kämpfen gegeneinander und machen die Mitte unruhig. Tausche das Hemd gegen ein einfarbiges hellblaues oder weißes, dann trägt der Blazer den Look.",
+          "advice": "Kariertes Hemd unter kariertem Blazer — zwei ähnlich große Karos kämpfen gegeneinander und machen die Mitte unruhig. An Tag 1 (noch ohne Schrank-Wissen) gilt allgemein: Tausche das Hemd gegen ein einfarbiges hellblaues oder weißes — oder ein anderes ruhiges einfarbiges Oberteil, das du hast.",
           "afterSummary": "Einfarbiges Hemd — kein Muster-Chaos, der Blazer wirkt sofort edler.",
           "items": [
             { "label": "Karierter Wollblazer", "confirmed": true },
@@ -686,16 +686,16 @@
       "chapters": [
         { "id": "S1", "time": "00:00", "seconds": 0, "label": "Morgenfoto", "uiHint": "Ein Spiegelfoto in Telegram — ohne Setup" },
         { "id": "S2", "time": "00:10", "seconds": 10, "label": "Direkter Tipp", "uiHint": "Wertung + ein konkreter Handgriff in Sekunden" },
-        { "id": "S3", "time": "00:22", "seconds": 22, "label": "Schrank-Gedächtnis", "uiHint": "Getragene Teile mit einem Tipp bestätigen" },
+        { "id": "S3", "time": "00:22", "seconds": 22, "label": "Schrank per Tipp", "uiHint": "Getragene Teile mit einem Tipp bestätigen" },
         { "id": "S4", "time": "00:34", "seconds": 34, "label": "Reisekapsel", "uiHint": "Drei-Tage-Packliste aus eigenen Sachen" },
-        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Datenschutz", "uiHint": "Ohne GPS & Kameradaten · sofortige Löschung" },
-        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Early Access", "uiHint": "Kostenlos auf Einladung · Sprezzo in Telegram" }
+        { "id": "S5", "time": "00:44", "seconds": 44, "label": "Datenschutz", "uiHint": "EXIF/GPS weg · /delete_me löscht Bot-Daten" },
+        { "id": "S6", "time": "00:53", "seconds": 53, "label": "Early Access", "uiHint": "Kostenlos auf Einladung · @SprezzoBot" }
       ]
     },
     "privacy": {
       "kicker": "Datenschutz",
       "h2": "Spiegelfotos von zu Hause sind privat. Hier sind die klaren Antworten.",
-      "sub": "Keine Werbeprofile, keine menschlichen Prüfer, keine Kauf-Anreize.",
+      "sub": "Verarbeitung über kommerzielle KI-APIs (kein Modell-Training, keine Werbeprofile, keine menschlichen Stylisten).",
       "pillars": [
         {
           "title": "Fotos ohne Standort- und Kameradaten",
@@ -703,11 +703,11 @@
         },
         {
           "title": "Kein Modell-Training, keine Werbung",
-          "body": "Deine Fotos werden nie für KI-Training genutzt — und es gibt keine Kauf-Links oder Werbung."
+          "body": "Kommerzielle API-Bedingungen schließen Modell-Training auf deinen Fotos aus — und es gibt keine Kauf-Links oder Werbung."
         },
         {
-          "title": "Export und Löschung jederzeit",
-          "body": "Komplette Garderobe herunterladen oder Konto samt aller Fotos mit einem Befehl löschen."
+          "title": "Export und Kontolöschung jederzeit",
+          "body": "/export lädt deine Garderobe als JSON in der Mini App herunter; /delete_me löscht alle Bot-Daten und gespeicherten Fotos."
         }
       ],
       "faq": [
@@ -717,19 +717,19 @@
         },
         {
           "q": "Welches KI-Modell analysiert meine Fotos?",
-          "a": "Die Analyse läuft über die kommerzielle OpenAI-API (gpt-4o-mini / gpt-4.1, optional mit Gemini-API-Fallback) unter API-Bedingungen ohne Modell-Training auf Nutzerdaten."
+          "a": "Die Fotos werden zur automatischen Analyse an die kommerzielle OpenAI-API (gpt-4o-mini / gpt-4.1, optional mit Gemini-API-Fallback) unter Bedingungen ohne Modell-Training gesendet."
         },
         {
           "q": "Kann irgendein Mensch meine Fotos sehen?",
-          "a": "Nein. Es gibt keine menschlichen Stylisten, keine Moderatoren und keine Admin-Galerie für Nutzerfotos."
+          "a": "Weder das Sprezzo-Team noch menschliche Stylisten oder andere Nutzer können deine Fotos einsehen — Admin-Ansichten zeigen nur aggregierte Zahlen und Kosten, und private R2-Links laufen nach 15 Minuten ab. Die automatische Auswertung erfolgt auf Servern der OpenAI- / optionalen Gemini-API."
         },
         {
-          "q": "Wie lange werden die Originale gespeichert?",
-          "a": "Solange du sie nicht löschst, damit du deinen Outfit-Verlauf in der App ansehen kannst."
+          "q": "Wie lange werden Originale gespeichert und was löscht /delete_me?",
+          "a": "Solange du sie nicht löschst. /delete_me löscht sofort deine gespeicherten Fotos (R2), Looks, Teile und Stilregeln (D1). Nachrichten im Telegram-Chat löschst du direkt in Telegram; Wartelisten-E-Mails liegen in einer getrennten Tabelle."
         },
         {
           "q": "Kann ich ein Foto löschen und das Kleidungsstück im Schrank behalten?",
-          "a": "Aktuell kannst du einzelne Kleidungsstücke oder dein komplettes Konto samt Fotos löschen; das Entfernen einzelner Originalfotos bei Erhalt des Schrankeintrags steht als Nächstes auf unserer Early-Access-Roadmap."
+          "a": "Aktuell kannst du einzelne Kleidungsstücke oder dein komplettes Konto samt Fotos mit /delete_me löschen; das Entfernen einzelner Originalfotos bei Erhalt des Schrankeintrags steht als Nächstes auf unserer Early-Access-Roadmap."
         }
       ],
       "techSummary": "Technische Details & Open Source (MIT)",
@@ -754,8 +754,8 @@
       "kicker": "Early Access",
       "h2": "Teste Sprezzo mit deinem eigenen Schrank",
       "facts": [
-        "Wir laden jede Woche neue Nutzer ein — dein Code kommt meist innerhalb von 3–7 Tagen.",
-        "Die Teilnahme im Early Access ist komplett kostenlos (keine Karte, kein Abo)."
+        "Early Access auf Einladung: neue Codes gehen jede Woche raus (meist 3–7 Tage) — trag deine E-Mail ein, falls du noch keinen Code hast.",
+        "Kostenlos während des Early Access (keine Karte, kein Abo; spätere Preise kündigen wir rechtzeitig an)."
       ],
       "alreadyHaveCodeBefore": "Du hast schon einen Code? Öffne ",
       "alreadyHaveCodeLink": "Sprezzo in Telegram",
