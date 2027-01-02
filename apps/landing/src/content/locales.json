@@ -203,7 +203,7 @@
         },
         {
           "q": "How long are original photos stored, and what does /delete_me erase?",
-          "a": "Photos stay in your private account until you delete them. Sending /delete_me immediately erases your stored photos (R2), looks, wardrobe items, and style rules (D1). Messages inside Telegram itself can be cleared in Telegram, and waitlist emails sit in a separate table."
+          "a": "Photos stay in your private account until you delete them. Sending /delete_me immediately erases your stored photos, looks, wardrobe items, and style rules from the bot. Messages inside Telegram itself can be cleared in Telegram, and waitlist emails are stored separately from bot data."
         },
         {
           "q": "Can I delete a photo while keeping the garment in my closet?",
@@ -464,7 +464,7 @@
         },
         {
           "q": "Сколько хранятся оригиналы и что стирает /delete_me?",
-          "a": "Фото хранятся в твоём приватном аккаунте до удаления. Команда /delete_me сразу удаляет фото из хранилища (R2), образы, вещи и правила стиля (D1). Переписку в самом Telegram можно очистить в чате; почта листа ожидания хранится в отдельной таблице."
+          "a": "Фото хранятся в твоём приватном аккаунте до удаления. Команда /delete_me сразу удаляет сохранённые фото, образы, вещи и правила стиля из бота. Переписку в самом Telegram можно очистить в чате; почта листа ожидания хранится отдельно от данных бота."
         },
         {
           "q": "Можно удалить фото, сохранив информацию о вещи в шкафу?",
@@ -725,7 +725,7 @@
         },
         {
           "q": "Wie lange werden Originale gespeichert und was löscht /delete_me?",
-          "a": "Solange du sie nicht löschst. /delete_me löscht sofort deine gespeicherten Fotos (R2), Looks, Teile und Stilregeln (D1). Nachrichten im Telegram-Chat löschst du direkt in Telegram; Wartelisten-E-Mails liegen in einer getrennten Tabelle."
+          "a": "Solange du sie nicht löschst. /delete_me löscht sofort deine gespeicherten Fotos, Looks, Teile und Stilregeln aus dem Bot. Nachrichten im Telegram-Chat löschst du direkt in Telegram; Wartelisten-E-Mails sind getrennt von deinen Bot-Daten gespeichert."
         },
         {
           "q": "Kann ich ein Foto löschen und das Kleidungsstück im Schrank behalten?",
